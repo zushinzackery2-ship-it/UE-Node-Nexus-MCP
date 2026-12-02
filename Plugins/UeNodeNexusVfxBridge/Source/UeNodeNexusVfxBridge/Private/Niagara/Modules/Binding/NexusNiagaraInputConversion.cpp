@@ -14,16 +14,15 @@ namespace UeNodeNexusBridge::VfxTranscode
 bool ResolveNativeConversion(UNiagaraStackFunctionInput& Input, const FString& Parameter,
     FNiagaraVariable& Source, UNiagaraScript*& Script, FInputBindingError& Error)
 {
-    TArray<FNiagaraParameterHandle> Handles;
-    TMap<FNiagaraVariable, UNiagaraScript*> Conversions;
-    Input.GetAvailableParameterHandles(Handles, Conversions, true);
+    TSet<UNiagaraStackFunctionInput::FNiagaraAvailableParameterInfo> Parameters;
+    Input.GetAvailableParameters(Parameters, {true, false});
     int32 Matches = 0;
-    for (const auto& Pair : Conversions)
+    for (const auto& Info : Parameters)
     {
-        if (Pair.Key.GetName() == FName(*Parameter))
+        if (Info.ConversionScript && Info.Variable.GetName() == FName(*Parameter))
         {
-            Source = Pair.Key;
-            Script = Pair.Value;
+            Source = FNiagaraVariable(Info.Variable);
+            Script = Info.ConversionScript;
             ++Matches;
         }
     }
@@ -63,7 +62,7 @@ bool MatchesNativeConversion(UNiagaraStackFunctionInput& Input, const FNiagaraVa
         }
         ++Matches;
         bLinked = Child->GetValueMode() == UNiagaraStackFunctionInput::EValueMode::Linked
-            && Child->GetLinkedValueHandle().GetParameterHandleString() == Source.GetName();
+            && Child->GetLinkedParameterValue().GetName() == Source.GetName();
     }
     return Matches == 1 && bLinked;
 }

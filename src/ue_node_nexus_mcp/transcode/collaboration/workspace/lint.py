@@ -12,7 +12,7 @@ from ...storage.paths import display_path, iter_text_files, parse_text_path
 from ...sync.files import read_text
 from ...errors import Diagnostic, SyncError
 from ..semantic.decode import to_document
-from ..semantic.interfaces import snapshots
+from ..semantic.interfaces import tree as interface_tree
 from .files import capture_files
 
 
@@ -42,7 +42,10 @@ def lint(workspace, paths, delete=False) -> dict:
         return report([], [diagnostic], action="lint")
     present = [asset for asset in selected if asset in entries]
     candidates = [workspace.store.objects.data(entries[asset], "snapshot") for asset in present]
-    with snapshots(candidates):
+    # The catalog is the tree the commit of this selection would record, not only
+    # the files just read: a provider that lives in the index still owns the pins
+    # its callers are checked against. Lint and commit must reach one verdict.
+    with interface_tree(workspace.store, entries):
         return lint_candidates(workspace, present, files, candidates)
 
 

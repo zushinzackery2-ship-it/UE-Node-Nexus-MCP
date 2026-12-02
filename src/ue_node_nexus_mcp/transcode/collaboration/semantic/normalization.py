@@ -21,9 +21,7 @@ def matched_entity(identities, scope, decl, family=""):
         owner = decl.meta.get("owner")
         identifier = identities.by_owner.get((owner, physical)) if owner else identities.by_physical.get(physical)
     identifier = identifier or identities.by_alias.get((scope, decl.id))
-    binding = identities.old_bindings.get(identifier, dict())
-    legacy_match = family == "niagara_renderer" and physical == binding.get("meta", dict()).get("legacy_guid")
-    if physical and binding.get("physical") not in (None, "", physical) and not legacy_match:
+    if not identities.matches(identifier, decl, family):
         return None, None
     return identifier, entities.get(identifier)
 

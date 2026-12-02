@@ -4,6 +4,7 @@
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "EdGraph/EdGraphPin.h"
+#include "Object/NexusClassResolution.h"
 
 class UBlueprint;
 class UEdGraph;
@@ -15,7 +16,6 @@ struct FApplyContext;
 
 FString ReadOpString(const TSharedPtr<FJsonObject>& Op, const TCHAR* Field, const FString& Default = FString());
 UEdGraphNode* ResolveGraphNode(UBlueprint* Blueprint, UEdGraph* Graph, const FApplyContext& Context, const FString& LocalId);
-UClass* ResolveClassByNameOrPath(const FString& Text);
 // Empty pin name resolves to the single visible data pin in that direction.
 UEdGraphPin* ResolvePin(UEdGraphNode* Node, const FString& PinName, EEdGraphPinDirection Direction);
 // ``pin:X`` / ``prop:X`` / plain name (pin first, then editable property); null value resets.
@@ -30,7 +30,7 @@ void ApplyBlueprintCreateNode(UBlueprint* Blueprint, UEdGraph* Graph, const TSha
 // Member verbs (variables, components, defaults, functions, locals); returns false when the verb is not a member verb.
 bool ApplyBlueprintMemberVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, int32 Index, FApplyContext& Context);
 // Member verb families (each returns false for verbs it does not own).
-bool ApplyVariableVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError);
+bool ApplyVariableVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError, bool bCompile = true);
 bool ApplyComponentVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError);
 bool ApplyFunctionVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError);
 bool ApplyLocalVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError);

@@ -156,7 +156,6 @@ bool FNexusRedirectorFixupIncompleteReferencer::RunTest(const FString& Parameter
     const FString Before = UeNodeNexusBridge::Collaboration::FileHash(UserFile);
 
     AddExpectedError(TEXT("Unable to load Orphan"), EAutomationExpectedErrorFlags::Contains, 1);
-    AddExpectedError(TEXT("Gone/BP_Gone"), EAutomationExpectedErrorFlags::Contains, 0);
     const UeNodeNexusBridge::FRedirectorFixupProgress Progress = UeNodeNexusBridge::FixRedirectorsUnderFolder(Fixture.Disk.Package(TEXT("Src")), false);
     TestTrue(TEXT("an incomplete referencer refuses the fixup"), Progress.Error.StartsWith(TEXT("referencer_load_incomplete")));
     TestTrue(TEXT("the refused referencer names its dropped export"), Progress.IncompleteReferencers.ContainsByPredicate([&](const TSharedPtr<FJsonValue>& Row)

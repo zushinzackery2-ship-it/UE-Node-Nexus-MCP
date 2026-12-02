@@ -51,13 +51,13 @@ bool FNexusNiagaraNamespaceRoundTrip::RunTest(const FString& Parameters)
         return false;
     }
     const auto BeforeMode = Input->GetValueMode();
-    const auto BeforeHandle = Input->GetLinkedValueHandle();
+    const auto BeforeHandle = Input->GetLinkedParameterValue();
     TestTrue(TEXT("particle-position dry-run validates the native conversion"), ApplyNativeInput(
         *Fixture.System, *Fixture.Emitter, *Fixture.Sample, TEXT("SamplePoint"), TEXT("Particles.Position"),
         TEXT("ns_module_input_convert"), true, Fixture.Bindings, bChanged, Error));
     TestFalse(TEXT("dry-run never writes"), bChanged);
     TestTrue(TEXT("dry-run preserves value mode"), Input->GetValueMode() == BeforeMode);
-    TestTrue(TEXT("dry-run preserves existing handle"), Input->GetLinkedValueHandle() == BeforeHandle);
+    TestTrue(TEXT("dry-run preserves existing handle"), Input->GetLinkedParameterValue() == BeforeHandle);
     if (!TestTrue(TEXT("particle position converts through the native setter"), ApplyNativeInput(
         *Fixture.System, *Fixture.Emitter, *Fixture.Sample, TEXT("SamplePoint"), TEXT("Particles.Position"),
         TEXT("ns_module_input_convert"), false, Fixture.Bindings, bChanged, Error)))
@@ -108,7 +108,7 @@ bool FNexusNiagaraNamespaceRoundTrip::RunTest(const FString& Parameters)
     Input = Fixture.Bindings.Resolve(*Fixture.System, *Fixture.Emitter, *Fixture.Force, Vector, Error);
     TestTrue(TEXT("output native readback"), Input
         && Input->GetValueMode() == UNiagaraStackFunctionInput::EValueMode::Linked
-        && Input->GetLinkedValueHandle().GetParameterHandleString() == FName(*Output));
+        && Input->GetLinkedParameterValue().GetName() == FName(*Output));
     TestTrue(TEXT("same output binding is repeatable"), ApplyNativeInput(
         *Fixture.System, *Fixture.Emitter, *Fixture.Force, TEXT("Vector Field Vector"), Output,
         TEXT("ns_module_input_link"), false, Fixture.Bindings, bChanged, Error));

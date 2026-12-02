@@ -6,10 +6,12 @@
 #include "NiagaraTypes.h"
 
 class FNiagaraSystemViewModel;
+class UNiagaraEmitterEditorData;
 class UEdGraphPin;
 class UNiagaraNodeFunctionCall;
 class UNiagaraStackEntry;
 class UNiagaraStackFunctionInput;
+class UNiagaraStackScriptItemGroup;
 class UNiagaraScript;
 class UNiagaraSystem;
 struct FNiagaraEmitterHandle;
@@ -26,11 +28,16 @@ struct FInputBindingError
 // Scoped to one transcode plan; lazily creates one native data-processing VM.
 struct FInputBindingContext
 {
+    ~FInputBindingContext();
+    void Reset();
     TSharedPtr<FNiagaraSystemViewModel> ViewModel;
     TArray<TSharedPtr<FJsonValue>> Results;
+    TArray<TWeakObjectPtr<UNiagaraEmitterEditorData>> SummaryEmitters;
 
     UNiagaraStackEntry* ResolveRoot(UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter,
         FInputBindingError& Error);
+    TArray<UNiagaraStackScriptItemGroup*> ResolveScriptGroups(UNiagaraSystem& System,
+        FNiagaraEmitterHandle& Emitter, FInputBindingError& Error);
     UNiagaraStackFunctionInput* Resolve(UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter,
         UNiagaraNodeFunctionCall& Module, const FNiagaraVariable& Variable, FInputBindingError& Error);
 };
@@ -39,8 +46,8 @@ bool ResolveModuleInput(UNiagaraNodeFunctionCall& Module, const FString& Name,
     FNiagaraVariable& Variable, FInputBindingError& Error);
 bool ValidateUserParameter(const FNiagaraUserRedirectionParameterStore& Store,
     const FString& Parameter, const FNiagaraTypeDefinition& Type, FInputBindingError& Error);
-bool ValidateLinkedParameter(const FNiagaraUserRedirectionParameterStore& Store,
-    UNiagaraStackFunctionInput& Input, const FString& Parameter, FInputBindingError& Error);
+bool ResolveLinkedParameter(const FNiagaraUserRedirectionParameterStore& Store,
+    UNiagaraStackFunctionInput& Input, const FString& Parameter, FNiagaraVariable& Source, FInputBindingError& Error);
 bool ResolveNativeConversion(UNiagaraStackFunctionInput& Input, const FString& Parameter,
     FNiagaraVariable& Source, UNiagaraScript*& Script, FInputBindingError& Error);
 bool MatchesNativeConversion(UNiagaraStackFunctionInput& Input, const FNiagaraVariable& Source, UNiagaraScript* Script);

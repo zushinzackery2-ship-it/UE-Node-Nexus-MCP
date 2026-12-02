@@ -73,7 +73,7 @@ bool ReadObject(const FNiagaraParameterStore& Store, const FNiagaraVariable& Var
     {
         return Reject(Variable, Error, FString::Printf(TEXT("object storage index exceeds its category: index=%d count=%d"), Index, Count));
     }
-    Object = bInterface ? static_cast<UObject*>(Store.GetDataInterfaces()[Index]) : Store.GetUObjects()[Index];
+    Object = bInterface ? static_cast<UObject*>(Store.GetDataInterfaces()[Index]) : Store.GetUObjects()[Index].Get();
     if (Object != nullptr && (!IsValid(Object) || !Object->IsA(Type.GetClass())))
     {
         return Reject(Variable, Error, TEXT("stored object is invalid or has a different class"));

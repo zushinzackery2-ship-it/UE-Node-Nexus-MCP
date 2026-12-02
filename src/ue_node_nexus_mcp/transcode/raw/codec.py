@@ -11,6 +11,7 @@ from .material import material_document
 from .niagara import niagara_document
 from .simple import generic_asset_document, material_instance_document, stub_document
 from ..errors import SyncError
+from .identity import qualify_ids
 
 GRAPH_KINDS = ("material", "material_function", "blueprint", "niagara_system", "niagara_emitter")
 ALL_KINDS = (*GRAPH_KINDS, "material_instance", "asset", "stub")
@@ -73,7 +74,7 @@ def with_bookkeeping(raw: dict[str, Any], ids: dict[str, str], order: dict[str, 
 def bookkeeping_from_base(base: dict[str, Any] | None) -> tuple[dict[str, str] | None, dict[str, list[str]] | None]:
     if not base:
         return None, None
-    ids = base_ids(base)
+    ids = qualify_ids(base, base_ids(base))
     order: dict[str, list[str]] = {}
     raw_order = base.get("order")
     if isinstance(raw_order, dict):

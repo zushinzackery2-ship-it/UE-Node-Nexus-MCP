@@ -14,6 +14,7 @@ from ..errors import InstanceError, require
 from ...bridge.transport import make_pipe_name
 from . import startup
 from .config import resolve_project
+from .observation import merge_observation
 
 LOG = logging.getLogger(__name__)
 
@@ -78,22 +79,23 @@ class EditorSession:
         for row in rows:
             row["active"] = row["instance_id"] == self.binding.get("instance_id")
             if row["active"]:
-                self.observe(row)
+                row.update(self.observe(row))
         return rows
 
-    def observe(self, row: dict) -> None:
+    def observe(self, row: dict) -> dict:
         with self.lock:
+            row = merge_observation(self.binding, row)
             if row.get("instance_id") == self.binding.get("instance_id"):
                 previous = self.binding.get("vfx_available")
                 self.binding.update(row)
                 if previous != self.binding.get("vfx_available") and self.on_bind_changed:
                     self.on_bind_changed()
+            return row
 
     def poll(self, identifier: str) -> dict:
         """A fresh observation of one instance, for a call held on its start."""
         row = self.call("status", dict(instance_id=identifier, fresh=True))
-        self.observe(row)
-        return row
+        return self.observe(row)
 
     def status(self, payload: dict | None = None) -> dict:
         payload = dict(payload or dict())
@@ -101,7 +103,7 @@ class EditorSession:
         if not payload.get("instance_id") and not payload.get("project_path") and self.binding.get("instance_id"):
             payload["instance_id"] = self.binding["instance_id"]
         result = self.call("status", payload)
-        self.observe(result)
+        result = self.observe(result)
         if wait is None or "instance_id" not in result:
             return result
         row, report = startup.hold(self.poll, result, startup.budget(wait))
@@ -125,6 +127,7 @@ class EditorSession:
             return result
         with self.lock:
             previous = self.binding.get("instance_id")
+            result["instance"] = merge_observation(self.binding, result["instance"])
             self.binding = dict(result["instance"])
             self.lease = dict(result["lease"])
             # A memory override authorizes only the start it was given for; later automatic starts are admitted normally.

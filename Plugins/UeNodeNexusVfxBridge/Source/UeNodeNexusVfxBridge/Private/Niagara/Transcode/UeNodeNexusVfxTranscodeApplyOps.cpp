@@ -126,7 +126,7 @@ static TSharedPtr<FJsonObject> ApplySystem(const FString& Operation, const FStri
         }
     }
     // Release native stack callbacks before the transaction compiles and saves.
-    Bindings.ViewModel.Reset();
+    Bindings.Reset();
     bool bReady = true;
     bool bCompileRequested = false;
     bool bCompilationActive = false;

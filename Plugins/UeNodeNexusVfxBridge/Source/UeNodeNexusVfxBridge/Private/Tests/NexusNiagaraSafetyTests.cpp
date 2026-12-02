@@ -41,7 +41,7 @@ bool FNexusNiagaraSafetyValues::RunTest(const FString& Parameters)
     TestEqual(TEXT("int preserved"), Store.GetParameterValue<int32>(Integer), 17);
     TestFalse(TEXT("bool preserved"), Store.GetParameterValue<FNiagaraBool>(Boolean).GetValue());
     TestEqual(TEXT("vector preserved"), Store.GetParameterValue<FVector3f>(Vector), FVector3f(1, 2, 3));
-    TestEqual(TEXT("object preserved"), Store.GetUObject(Material), static_cast<UObject*>(Object));
+    TestEqual(TEXT("object preserved"), Store.GetUObject(Material).Get(), static_cast<UObject*>(Object));
     return true;
 }
 

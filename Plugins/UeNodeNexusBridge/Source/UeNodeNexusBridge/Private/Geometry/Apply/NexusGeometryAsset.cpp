@@ -29,9 +29,9 @@ bool CheckDestination(const FContext& Context, const FString& Path, FString& Err
     UObject* Existing = LoadObject<UObject>(nullptr, *ObjectPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
     if (!Existing) return true;
     UStaticMesh* Asset = Cast<UStaticMesh>(Existing);
-    UMetaData* Metadata = Existing->GetPackage()->GetMetaData();
-    if (!Asset || Metadata->GetValue(Asset, DigestKey) != Collaboration::ContentDigest(Context.Recipe) ||
-        Metadata->GetValue(Asset, RevisionKey) != Revision(Asset))
+    FMetaData& Metadata = Existing->GetPackage()->GetMetaData();
+    if (!Asset || Metadata.GetValue(Asset, DigestKey) != Collaboration::ContentDigest(Context.Recipe) ||
+        Metadata.GetValue(Asset, RevisionKey) != Revision(Asset))
         return Fail(Error, TEXT("output_conflict: choose a new output_asset; existing assets are preserved"));
     return true;
 }
@@ -42,7 +42,7 @@ FObject Inspect(UStaticMesh* Asset)
     Result->SetStringField(TEXT("asset_path"), Asset->GetPathName());
     Result->SetStringField(TEXT("revision"), Revision(Asset));
     Result->SetBoolField(TEXT("dirty"), Asset->GetPackage()->IsDirty());
-    const FString Text = Asset->GetPackage()->GetMetaData()->GetValue(Asset, RecipeKey);
+    const FString Text = Asset->GetPackage()->GetMetaData().GetValue(Asset, RecipeKey);
     FObject Recipe;
     if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Recipe)) Result->SetObjectField(TEXT("recipe"), Recipe);
     return Result;
@@ -87,8 +87,8 @@ bool Publish(FContext& Context, const FString& Path, const FString& RecipeText, 
     if (UObject* Existing = LoadObject<UObject>(nullptr, *ObjectPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
     {
         UStaticMesh* Asset = Cast<UStaticMesh>(Existing);
-        UMetaData* Metadata = Existing->GetPackage()->GetMetaData();
-        if (!Asset || Metadata->GetValue(Asset, DigestKey) != Digest || Metadata->GetValue(Asset, RevisionKey) != Revision(Asset))
+        FMetaData& Metadata = Existing->GetPackage()->GetMetaData();
+        if (!Asset || Metadata.GetValue(Asset, DigestKey) != Digest || Metadata.GetValue(Asset, RevisionKey) != Revision(Asset))
             return Fail(Error, TEXT("output_conflict: choose a new output_asset; existing assets are preserved"));
         Result = Inspect(Asset);
         Result->SetBoolField(TEXT("reused"), true);
@@ -138,10 +138,10 @@ bool Publish(FContext& Context, const FString& Path, const FString& RecipeText, 
         Asset->ClearFlags(RF_Transient);
         Asset->SetFlags(RF_Public | RF_Standalone | RF_Transactional);
         Asset->Modify();
-        UMetaData* Metadata = Package->GetMetaData();
-        Metadata->SetValue(Asset, RecipeKey, *RecipeText);
-        Metadata->SetValue(Asset, DigestKey, *Digest);
-        Metadata->SetValue(Asset, RevisionKey, *Revision(Asset));
+        FMetaData& Metadata = Package->GetMetaData();
+        Metadata.SetValue(Asset, RecipeKey, *RecipeText);
+        Metadata.SetValue(Asset, DigestKey, *Digest);
+        Metadata.SetValue(Asset, RevisionKey, *Revision(Asset));
         Asset->MarkPackageDirty();
         FAssetRegistryModule::AssetCreated(Asset);
     }

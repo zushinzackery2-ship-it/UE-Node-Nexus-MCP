@@ -5,6 +5,7 @@ from __future__ import annotations
 from ...text.model import Bare, Decl, Document, Header, Link, Prop, Section
 from ...text.semantic import render
 from ...material.pins import output_label
+from ...raw.identity import owned_bindings, physical_key
 
 
 def to_document(snapshot: dict, *, include_defaults=False) -> Document:
@@ -12,7 +13,7 @@ def to_document(snapshot: dict, *, include_defaults=False) -> Document:
     head = semantic["header"]
     document = Document(Header(nexus=head["nexus"], asset=head["asset"], cls=head["cls"], schema=snapshot.get("schema_key", ""), extra=dict(head.get("extra", dict()))))
     aliases = dict((identifier, entity["alias"]) for section in semantic["sections"].values() for identifier, entity in section["entities"].items())
-    bindings = snapshot.get("bindings", dict())
+    bindings = owned_bindings(snapshot)
     locations = snapshot.get("locations", dict())
     for scope, item in semantic["sections"].items():
         section = Section(item["name"], aliases.get(item.get("owner"), item["args"]), line=locations.get("@section:" + scope, 0))
@@ -72,4 +73,5 @@ def render_field(field: dict, aliases: dict, include_defaults=False) -> str | No
 
 def physical_ids(snapshot: dict) -> dict[str, str]:
     aliases = dict((identifier, entity["alias"]) for section in snapshot["semantic"]["sections"].values() for identifier, entity in section["entities"].items())
-    return dict((binding["physical"], aliases[identifier]) for identifier, binding in snapshot.get("bindings", dict()).items() if binding.get("physical") and identifier in aliases)
+    return {physical_key(binding["physical"], binding.get("meta", {}).get("owner", "")): aliases[identifier]
+            for identifier, binding in owned_bindings(snapshot).items() if binding.get("physical") and identifier in aliases}

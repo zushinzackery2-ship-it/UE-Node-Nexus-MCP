@@ -3,26 +3,12 @@
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Diagnostics/NexusAssetCompilation.h"
 
 class UObject;
 
 namespace UeNodeNexusBridge
 {
-struct FBridgeAssetCompileDiagnostics
-{
-    bool bSupported = false;
-    bool bRan = false;
-    bool bOk = false;
-    bool bShaderReady = false;
-    bool bRenderReady = false;
-    FString State = TEXT("not_requested");
-    double DurationMs = 0.0;
-    int32 ErrorCount = 0;
-    int32 WarningCount = 0;
-    FString AssetClass;
-    TArray<TSharedPtr<FJsonValue>> Diagnostics;
-};
-
 struct FBridgeDiagnosticsResult
 {
     bool bOk = true;
@@ -39,9 +25,6 @@ struct FBridgeDiagnosticsResult
     TArray<TSharedPtr<FJsonValue>> Diagnostics;
 };
 
-FBridgeAssetCompileDiagnostics CollectAssetCompileDiagnostics(UObject* Asset, const FString& AssetPath, bool bMarkMaterialDirty);
-FBridgeAssetCompileDiagnostics InspectAssetDiagnostics(UObject* Asset, const FString& AssetPath);
-TSharedPtr<FJsonObject> CompileDiagnosticsJson(const FBridgeAssetCompileDiagnostics& Result, bool bRequested);
 FBridgeDiagnosticsResult CollectBridgeDiagnostics(const TSharedPtr<FJsonObject>& Payload);
 void AddMaterialCompileDiagnostics(const TArray<FString>& CompileErrors, const FString& AssetPath, TArray<TSharedPtr<FJsonValue>>& Diagnostics);
 }

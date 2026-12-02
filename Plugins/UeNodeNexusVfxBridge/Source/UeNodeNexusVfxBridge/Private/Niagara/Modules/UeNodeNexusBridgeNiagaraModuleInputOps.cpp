@@ -255,6 +255,7 @@ TSharedPtr<FJsonObject> HandleNiagaraModuleInputsSet(const FString& Operation, c
         Items.Add(MakeShared<FJsonValueObject>(Item));
     }
 
+    Bindings.Reset();
     const auto Save = SaveAssetWrite(System, bSave, bDryRun, bChanged);
     const bool bSaved = Save.bSaved;
     TSharedPtr<FJsonObject> Data = MakeNiagaraAssetSummaryData(System);

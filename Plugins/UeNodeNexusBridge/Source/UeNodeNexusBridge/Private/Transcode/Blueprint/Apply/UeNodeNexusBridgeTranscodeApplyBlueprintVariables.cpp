@@ -1,5 +1,6 @@
 #include "UeNodeNexusBridgeTranscode.h"
 #include "UeNodeNexusBridgeTranscodeBlueprintApply.h"
+#include "NexusBlueprintVariableDefaults.h"
 #include "Transcode/Blueprint/UeNodeNexusBridgeTranscodeBlueprintShared.h"
 #include "Blueprint/NexusBlueprintVariableType.h"
 #include "Blueprint/Components/NexusNativeComponentTemplates.h"
@@ -29,32 +30,15 @@ FBPVariableDescription* FindVariable(UBlueprint* Blueprint, const FName Name)
     return nullptr;
 }
 
-void ApplyVariableFields(UBlueprint* Blueprint, const FName Name, const TSharedPtr<FJsonObject>& Op)
+bool ApplyVariableFields(UBlueprint* Blueprint, const FName Name, const TSharedPtr<FJsonObject>& Op, FString& OutError, bool bCompile)
 {
     FBPVariableDescription* Variable = FindVariable(Blueprint, Name);
     if (Variable == nullptr)
     {
-        return;
+        OutError = TEXT("variable not found: ") + Name.ToString();
+        return false;
     }
     FString Text;
-    if (Op->TryGetStringField(TEXT("default"), Text))
-    {
-        // DefaultValue seeds the CDO on the next compile; an already compiled variable
-        // lives on the CDO, so write there too (the export reads the CDO back).
-        Variable->DefaultValue = Text;
-        UObject* Cdo = Blueprint->GeneratedClass ? Blueprint->GeneratedClass->GetDefaultObject() : nullptr;
-        FProperty* Property = Cdo ? FindFProperty<FProperty>(Cdo->GetClass(), Name) : nullptr;
-        FString Error;
-        if (Property != nullptr && Text.IsEmpty())
-        {
-            Cdo->Modify();
-            Property->ClearValue_InContainer(Cdo);
-        }
-        else if (Property != nullptr)
-        {
-            ImportPropertyValue(Cdo, Name.ToString(), Text, Error);
-        }
-    }
     if (Op->TryGetStringField(TEXT("category"), Text))
     {
         FBlueprintEditorUtils::SetBlueprintVariableCategory(Blueprint, Name, nullptr, Text.IsEmpty() ? FText::GetEmpty() : FText::FromString(Text));
@@ -87,6 +71,10 @@ void ApplyVariableFields(UBlueprint* Blueprint, const FName Name, const TSharedP
             Variable->PropertyFlags &= ~CPF_RepNotify;
         }
     }
+    // Metadata edits regenerate the skeleton CDO. Stage the default only after
+    // those edits so the caller captures the authored value for compilation.
+    return !Op->TryGetStringField(TEXT("default"), Text)
+        || StageBlueprintDefault(Blueprint, Name.ToString(), Text, OutError, bCompile);
 }
 
 USCS_Node* FindComponentNode(UBlueprint* Blueprint, const FString& Name)
@@ -138,7 +126,7 @@ bool AttachComponentNode(UBlueprint* Blueprint, USCS_Node* Node, const FString& 
 }
 }
 
-bool ApplyVariableVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError)
+bool ApplyVariableVerb(UBlueprint* Blueprint, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError, bool bCompile)
 {
     const FName Name(*ReadOpString(Op, TEXT("name")));
     if (Verb == TEXT("bp_variable_add"))
@@ -148,13 +136,12 @@ bool ApplyVariableVerb(UBlueprint* Blueprint, const FString& Verb, const TShared
         {
             return false;
         }
-        if (!FBlueprintEditorUtils::AddMemberVariable(Blueprint, Name, Type, ReadOpString(Op, TEXT("default"))))
+        if (!FBlueprintEditorUtils::AddMemberVariable(Blueprint, Name, Type))
         {
             OutError = FString::Printf(TEXT("AddMemberVariable failed for %s"), *Name.ToString());
             return false;
         }
-        ApplyVariableFields(Blueprint, Name, Op);
-        return true;
+        return ApplyVariableFields(Blueprint, Name, Op, OutError, bCompile);
     }
     if (Verb == TEXT("bp_variable_set"))
     {
@@ -175,8 +162,7 @@ bool ApplyVariableVerb(UBlueprint* Blueprint, const FString& Verb, const TShared
                 return false;
             }
         }
-        ApplyVariableFields(Blueprint, Name, Op);
-        return true;
+        return ApplyVariableFields(Blueprint, Name, Op, OutError, bCompile);
     }
     if (Verb == TEXT("bp_variable_remove"))
     {

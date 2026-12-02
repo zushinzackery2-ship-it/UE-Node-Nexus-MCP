@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..blueprint.call_host import call_spelling, host_name, required_host
+from ..blueprint.call_host import call_spelling
 from ..blueprint.classes import node_name
 from ..blueprint.callables import event_signature
 from ..blueprint.delegates import DELEGATE_NODES, lint as lint_delegate
@@ -12,9 +12,9 @@ from .lookup import AMBIGUOUS, lookup
 from ..errors import DiagnosticSink
 from ..text.lexer import LexError
 from ..text.model import Decl, Section
-from ..schema.functions import callable_record, covers_calls, covers_events, event_record
 from ..schema.lock import ClassInfo, SchemaLock
-from ..storage.paths import asset_relative
+from .blueprint_calls import (FUNCTION_REFERENCES, function_record, lint_call_host, lint_function_reference,
+                              lint_reference_defaults, lint_self_call, lint_uncataloged_owner)
 
 POSITIONAL_REQUIRED = {
     "CallFunction": "Owner.Function (or self.Function)",
@@ -38,8 +38,6 @@ POSITIONAL_REQUIRED = {
 POSITIONAL_REQUIRED.update(dict((name, "Owner.Dispatcher (or self.Dispatcher)") for name in DELEGATE_NODES))
 EXEC_PINS = {"execute", "then"}
 IMPLICIT_PINS = {"self", "ReturnValue"}
-# How each node uses the native function it names.
-FUNCTION_REFERENCES = {"CallFunction": "call", "Message": "call", "CallParentFunction": "event", "Event": "event"}
 
 
 def lint_graph(section: Section, member_names: set[str], function_names: set[str], schema: SchemaLock | None,
@@ -116,14 +114,16 @@ def _lint_node(decl: Decl, member_names: set[str], function_names: set[str], sch
             sink.error("invalid_signature", str(exc), line=decl.line)
     record = candidate_function(decl, document, schema)
     if record is None:
-        record = _function_record(decl, spelled, schema, sink)
+        record = function_record(decl, spelled, schema, sink)
     elif record.get("missing"):
         sink.error("unknown_function", f"{decl.id}: candidate Blueprint has no function {record['path']}", line=decl.line)
-    _lint_reference_defaults(decl, spelled, record, sink)
+    if record is None:
+        lint_uncataloged_owner(decl, spelled, sink)
+    lint_reference_defaults(decl, spelled, record, sink)
     if spelled in DELEGATE_NODES:
         record = lint_delegate(decl, document, schema, sink)
     if call_spelling(decl.type_name) != decl.type_name:
-        _lint_call_host(decl, record, sink)
+        lint_call_host(decl, record, sink)
     required = POSITIONAL_REQUIRED.get(spelled)
     if required and not positional:
         sink.error("missing_positional", f"{decl.type_name} needs a positional argument: {required}", line=decl.line)
@@ -132,14 +132,14 @@ def _lint_node(decl: Decl, member_names: set[str], function_names: set[str], sch
         if "." not in target and target not in member_names:
             sink.error("unknown_variable", f"{target!r} is not a declared variable or component", line=decl.line)
     if spelled == "CallFunction" and positional and positional[0].startswith("self."):
-        _lint_self_call(decl, positional[0][5:], function_names, schema, sink, parent)
+        lint_self_call(decl, positional[0][5:], function_names, schema, sink, parent)
     pins = decl.keyed().get("pins")
     if pins is not None and not pins.isdigit():
         sink.error("invalid_pins", "pins=N must be a positive integer", line=decl.line)
     if schema is None:
         return None, record
     if spelled in FUNCTION_REFERENCES and positional:
-        _lint_function_reference(decl, spelled, positional[0], record, schema, sink)
+        lint_function_reference(decl, spelled, positional[0], record, schema, sink)
     info = lookup(sink, decl.line, "ambiguous_class", f"Blueprint node class {decl.type_name!r}", schema.resolve_class, "k2node", spelled)
     if info is AMBIGUOUS:
         return None, record
@@ -153,88 +153,6 @@ def _lint_node(decl: Decl, member_names: set[str], function_names: set[str], sch
             if key[5:] not in info.props:
                 sink.error("unknown_param", f"{decl.type_name} has no editable property {key[5:]!r}", line=decl.line)
     return info, record
-
-
-def _lint_reference_defaults(decl: Decl, spelled: str, record, sink: DiagnosticSink) -> None:
-    """Refuse a literal default on a by-reference input pin.
-
-    ``Array_Set``'s ``Item`` is ``int32&``: the editor discards the default at
-    execution and exports it empty, so the authored value only comes back as a
-    readback mismatch. A value node feeding the pin is the writable form.
-    """
-    if spelled not in FUNCTION_REFERENCES or record in (None, AMBIGUOUS) or "params" not in record:
-        return
-    reference = [str(item.get("name", "")) for item in record.get("params") or []
-                 if (item.get("type") or dict()).get("is_ref")]
-    if not reference:
-        return
-    for key, _ in decl.args:
-        if key is None or key == "pins" or key.startswith("prop:"):
-            continue
-        name = key[4:] if key.startswith("pin:") else key
-        match = next((item for item in reference if item.casefold() == name.casefold()), None)
-        if match:
-            sink.error("reference_pin_default",
-                       f"{decl.id}: {match!r} is a reference input; the editor discards a literal default. "
-                       "Connect a value node (for example MakeLiteralInt) instead",
-                       line=decl.line)
-
-
-def _function_record(decl: Decl, spelled: str, schema: SchemaLock | None, sink: DiagnosticSink):
-    """The native function a call or event names, looked up once for every check of the node."""
-    positional = decl.positional()
-    if schema is None or spelled not in FUNCTION_REFERENCES or not positional:
-        return None
-    owner, separator, name = positional[0].rpartition(".")
-    if not separator or owner == "self":
-        return None
-    return lookup(sink, decl.line, "ambiguous_function", f"{owner}.{name}", schema.function, owner, name)
-
-
-def _lint_self_call(decl: Decl, name: str, function_names: set[str], schema: SchemaLock | None, sink: DiagnosticSink, parent: str) -> None:
-    if name in function_names:
-        return
-    inherited = lookup(sink, decl.line, "ambiguous_function", f"{parent}.{name}", schema.function, parent, name) if schema and parent else None
-    if inherited is None:
-        sink.warning("unknown_self_function", f"self.{name} is not declared in this file; it must exist on the parent class", line=decl.line)
-
-
-def _lint_function_reference(decl: Decl, spelled: str, reference: str, record, schema: SchemaLock, sink: DiagnosticSink) -> None:
-    """A native function a node names must exist in the role the node gives it.
-
-    Calls need a Blueprint-callable function. An Event implements, and a parent
-    call invokes, a BlueprintEvent, which the callable index does not list; those
-    are checked only against a catalog that states it indexed events as well.
-    """
-    owner, separator, function = reference.rpartition(".")
-    if not separator or owner == "self" or asset_relative(owner) is not None or record is AMBIGUOUS:
-        return
-    calls = FUNCTION_REFERENCES[spelled] == "call"
-    if not (covers_calls(schema) if calls else covers_events(schema)):
-        return
-    if calls and not callable_record(record):
-        sink.error("unknown_function", f"{owner}.{function} is not a reflected Blueprint callable function", line=decl.line)
-    elif not calls and not event_record(record):
-        sink.error("unknown_event", f"{owner}.{function} is not a reflected BlueprintEvent function", line=decl.line)
-
-
-def _lint_call_host(decl: Decl, record, sink: DiagnosticSink) -> None:
-    """A specialised call spelling must be the host the function's metadata picks.
-
-    ``CallFunction`` always is: the bridge chooses. A spelling that disagrees
-    names a class that cannot call the function, and the bridge refuses it.
-    """
-    positional = decl.positional()
-    if not positional:
-        return
-    owner, _, name = positional[0].rpartition(".")
-    spelled = host_name(decl.type_name)
-    if owner == "self":
-        sink.error("node_class_mismatch", f"{decl.id}: a Blueprint function is called by CallFunction, not {spelled}", line=decl.line)
-        return
-    required = required_host(record) if record is not AMBIGUOUS else None
-    if required is not None and required != spelled:
-        sink.error("node_class_mismatch", f"{decl.id}: {owner}.{name} is called by {required}, not {spelled}; write CallFunction and the bridge picks it", line=decl.line)
 
 
 def _declared_pins(decl: Decl, schema: SchemaLock | None, document=None, section=None) -> list | None:

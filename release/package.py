@@ -143,8 +143,9 @@ def package(build: Path, wheel_dir: Path, engine: Path, output: Path, local_buil
     wheel = wheel_dir / f"ue_node_nexus_mcp-{version}-py3-none-any.whl"
     verify_wheel(wheel, version)
     engine_version = read_json(engine / "Engine/Build/Build.version")
-    if (engine_version["MajorVersion"], engine_version["MinorVersion"]) != (5, 5):
-        raise RuntimeError("this release package targets UE 5.5")
+    engine_series = f"{engine_version['MajorVersion']}.{engine_version['MinorVersion']}"
+    if engine_series != "5.8":
+        raise RuntimeError("this release package targets UE 5.8")
     build_id = read_json(engine / "Engine/Binaries/Win64/UnrealEditor.modules")["BuildId"]
     files = dict()
     for plugin in PLUGINS:
@@ -160,7 +161,7 @@ def package(build: Path, wheel_dir: Path, engine: Path, output: Path, local_buil
         if name.endswith(forbidden) or any(part in ("Intermediate", "Saved", ".nexus", ".git") for part in parts):
             raise RuntimeError(f"unwanted release file: {name}")
     output.mkdir(parents=True, exist_ok=True)
-    bundle = output / f"UE-Node-Nexus-MCP-v{version}-UE5.5-Win64.zip"
+    bundle = output / f"UE-Node-Nexus-MCP-v{version}-UE{engine_series}-Win64.zip"
     with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name, path in sorted(files.items()):
             archive.write(path, name)
@@ -171,7 +172,7 @@ def package(build: Path, wheel_dir: Path, engine: Path, output: Path, local_buil
     shutil.copy2(wheel, published_wheel)
     manifest = output / "release-manifest.json"
     write_json(manifest, dict(
-        version=version, tag=None if local_build else f"v{version}-ue5.5", commit=git("rev-parse", "HEAD"),
+        version=version, tag=None if local_build else f"v{version}-ue{engine_series}", commit=git("rev-parse", "HEAD"),
         source_dirty=dirty, mode="local-build" if local_build else "release", contract_version=CONTRACT_VERSION,
         builds=dict((plugin, read_json(build / "Plugins" / plugin / "BuildIdentity.json")) for plugin in PLUGINS),
         engine=engine_version, module_build_id=build_id,

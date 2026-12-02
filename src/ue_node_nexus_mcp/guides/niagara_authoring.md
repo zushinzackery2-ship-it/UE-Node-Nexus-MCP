@@ -68,6 +68,25 @@ first-class `[user]` form, so no separate operation exists.
   `ready` / `needs_compile` / `readiness_issue_count`.
 - Save through the regular `asset_save`.
 
+## Official fluid templates and GPU output
+
+Inherited emitters may share module NodeGuids. Mirror identity includes the stable
+emitter GUID; the native operation still targets the original module GUID inside
+the selected emitter and stack. Summary entries are presentation of script inputs.
+Use the actual emitter, stage and typed input identity when inspecting bindings.
+
+Parameter binding, RenderTarget allocation and GPU writes are separate checks.
+On UE 5.5, Grid2DCollection's direct RenderTarget copy has known dimension checks
+that can reject an array output while leaving its clear color intact. Validate
+time-varying non-clear pixels and runtime diagnostics; the official InitRT/SetRTValues
+output stages can express explicit output without changing the solver.
+
+External TextureRenderTarget2DArray readback code must supply a rectangle from the
+target's actual width and height: UE 5.5's resource size accessor can expand the
+default rectangle to a square. Nexus currently has no general array pixel-readback
+operation. Compile/save and zero runtime errors also do not establish water mass
+conservation; template inputs such as DistributeOverlapVolume need a physical oracle.
+
 ## Response sizes
 
 Niagara reads default to `indexed`/summary shapes and trim verbose data fields

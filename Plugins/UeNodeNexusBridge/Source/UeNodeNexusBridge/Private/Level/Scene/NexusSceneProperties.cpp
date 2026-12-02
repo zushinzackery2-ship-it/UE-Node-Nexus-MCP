@@ -85,7 +85,7 @@ bool WriteProperties(UObject* Target, const FObject& Properties, bool bApply, FS
         FString Value;
         if (!EditableProperty(Target->GetClass(), Property) || !Pair.Value->TryGetString(Value))
         {
-            Error = TEXT("property_not_editable: ") + Pair.Key;
+            Error = TEXT("property_not_editable: ") + FString(*Pair.Key);
             return false;
         }
         if (!ValidateValue(Target, Property, Value, Error))
@@ -99,7 +99,7 @@ bool WriteProperties(UObject* Target, const FObject& Properties, bool bApply, FS
         Target->PreEditChange(nullptr);
         for (const auto& Pair : Properties->Values)
         {
-            if (!Transcode::ImportPropertyValue(Target, Pair.Key, Pair.Value->AsString(), Error, false))
+            if (!Transcode::ImportPropertyValue(Target, *Pair.Key, Pair.Value->AsString(), Error, false))
             {
                 Target->PostEditChange();
                 return false;

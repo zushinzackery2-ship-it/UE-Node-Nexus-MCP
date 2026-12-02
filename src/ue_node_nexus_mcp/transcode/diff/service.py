@@ -15,6 +15,7 @@ from .plan import AssetPlan
 from ..raw.simple import INSTANCE_SECTIONS
 from ..schema.lock import SchemaLock
 from ..text.semantic import values_equal
+from ..blueprint.defaults import normalize_member_defaults
 
 FUNCTION_INTERFACE_CLASSES = {"FunctionInput", "FunctionOutput"}
 
@@ -54,7 +55,7 @@ def build_plan(local: Document, base: Document | None, kind: str, ids: dict[str,
         if local.header.cls.rsplit(".", 1)[-1] == "MaterialParameterCollection":
             plan.interface_changed = any(verb.args.get("name") in ("ScalarParameters", "VectorParameters") for verb in plan.verbs)
     elif kind == "blueprint":
-        diff_blueprint(local, base, plan, schema)
+        diff_blueprint(normalize_member_defaults(local), normalize_member_defaults(base) if base else None, plan, schema)
     elif kind in ("niagara_system", "niagara_emitter"):
         diff_niagara(local, base, plan, kind, schema)
     else:

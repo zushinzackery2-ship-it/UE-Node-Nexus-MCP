@@ -137,8 +137,8 @@ bool BuildLandscapeLayerInfoPlan(
     const FName LayerName(*LayerNameText);
     ALandscapeProxy* TargetLayerOwner = ResolveLandscapeTargetLayerOwner(Landscape);
     const FLandscapeTargetLayerSettings* ExistingTargetLayer = TargetLayerOwner != nullptr ? TargetLayerOwner->GetTargetLayers().Find(LayerName) : nullptr;
-    const FString ExistingLayerInfoLayerName = ExistingLayerInfo != nullptr ? ExistingLayerInfo->LayerName.ToString() : FString();
-    if (ExistingLayerInfo != nullptr && ExistingLayerInfo->LayerName != NAME_None && ExistingLayerInfo->LayerName != LayerName)
+    const FString ExistingLayerInfoLayerName = ExistingLayerInfo != nullptr ? ExistingLayerInfo->GetLayerName().ToString() : FString();
+    if (ExistingLayerInfo != nullptr && ExistingLayerInfo->GetLayerName() != NAME_None && ExistingLayerInfo->GetLayerName() != LayerName)
     {
         TSharedPtr<FJsonObject> Details = MakePlanDetails(Index, LayerNameText, ObjectPath);
         Details->SetStringField(TEXT("existing_layer_name"), ExistingLayerInfoLayerName);

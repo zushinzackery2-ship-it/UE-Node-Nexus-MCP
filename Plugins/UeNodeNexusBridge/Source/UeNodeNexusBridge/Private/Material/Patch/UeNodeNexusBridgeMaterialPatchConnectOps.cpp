@@ -93,7 +93,7 @@ bool ApplyMaterialPatchConnect(UMaterial* Material, const TSharedPtr<FJsonObject
         const bool bSourceIsMaterialAttributes = FromExpression->IsResultMaterialAttributes(FromOutputIndex);
         if (!bSourceIsMaterialAttributes)
         {
-            AddMaterialPatchDiagnostic(Diagnostics, TEXT("material_pin_type_mismatch"), FString::Printf(TEXT("MaterialOutput.MaterialAttributes requires a material attributes output, but source %s.%s is %s"), *FromNodeId, *FromPinId, *MaterialPatchValueTypeName(FromExpression->GetOutputType(FromOutputIndex))), Material);
+            AddMaterialPatchDiagnostic(Diagnostics, TEXT("material_pin_type_mismatch"), FString::Printf(TEXT("MaterialOutput.MaterialAttributes requires a material attributes output, but source %s.%s is %s"), *FromNodeId, *FromPinId, *MaterialPatchValueTypeName(FromExpression->GetOutputValueType(FromOutputIndex))), Material);
             return false;
         }
         if (!Material->bUseMaterialAttributes)

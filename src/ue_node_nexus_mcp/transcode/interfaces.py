@@ -13,5 +13,11 @@ def documents(items):
         yield
 
 
+@contextmanager
+def catalogs(material_records, blueprint_records):
+    with material.use(material_records), blueprint.use(blueprint_records):
+        yield
+
+
 def fingerprint():
     return material.fingerprint() + blueprint.fingerprint()

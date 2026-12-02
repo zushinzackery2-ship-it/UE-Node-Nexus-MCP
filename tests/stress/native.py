@@ -7,14 +7,14 @@ import time
 import re
 
 
-def run(project, engine, directory, seed, steps, full=False, rhi="d3d12", oracle=None):
+def run(project, engine, directory, seed, steps, full=False, rhi="d3d12", oracle=None, test_filter=None):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     report = directory / "Automation"
     command = [str(engine / "Engine/Binaries/Win64/UnrealEditor.exe"), str(project),
                "-" + rhi, "-unattended", "-nosplash", "-nosound", "-NoSourceControl", "-nop4",
                "-windowed", "-ResX=960", "-ResY=540", "-stdout", "-FullStdOutLogOutput",
-               "-ExecCmds=Automation RunTests " + ("Nexus.Stress.ColdReadback" if oracle else "Nexus." if full else "Nexus.Stress."),
+               "-ExecCmds=Automation RunTests " + (test_filter or ("Nexus.Stress.ColdReadback" if oracle else "Nexus." if full else "Nexus.Stress.")),
                "-TestExit=Automation Test Queue Empty", "-ReportExportPath=" + str(report),
                "-NexusStressSeed=" + str(seed), "-NexusStressSteps=" + str(steps),
                "-NexusRuntime=" + str(project.parent / "RuntimeAutomation"),
@@ -36,7 +36,7 @@ def run(project, engine, directory, seed, steps, full=False, rhi="d3d12", oracle
         (directory / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     payload = json.loads((report / "index.json").read_text(encoding="utf-8-sig")) if (report / "index.json").is_file() else {}
     counts = {name: payload.get(name) for name in ("succeeded", "succeededWithWarnings", "failed", "notRun", "inProcess")}
-    expected = "Nexus.Stress.ColdReadback" if oracle else "Nexus.Stress.Blueprint.CallerSignatureSequence"
+    expected = test_filter or ("Nexus.Stress.ColdReadback" if oracle else "Nexus.Stress.Blueprint.CallerSignatureSequence")
     matching = [test for test in payload.get("tests", []) if test.get("fullTestPath", "").startswith(expected)]
     passed = completed.returncode == 0 and bool(matching) and bool(counts["succeeded"]) and all(
         counts[name] == 0 for name in counts if name != "succeeded")

@@ -1,5 +1,6 @@
 """Window defaults and public close completion are observable contracts."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +9,31 @@ from ue_node_nexus_mcp.instances.errors import InstanceError
 from ue_node_nexus_mcp.instances.lifecycle import engine
 from ue_node_nexus_mcp.instances.session.shutdown import close_instance
 from tests.instances.unit.conftest import Client
+
+
+def test_launcher_engine_without_registry_entry(tmp_path, monkeypatch):
+    project = tmp_path / "Game.uproject"
+    project.write_text(json.dumps({"EngineAssociation": "5.8"}))
+    executable = tmp_path / "UE_5.8/Engine/Binaries/Win64/UnrealEditor.exe"
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+    manifest = tmp_path / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+    manifest.parent.mkdir(parents=True)
+    engine_root = tmp_path / "UE_5.8"
+    manifest.write_text(json.dumps({"InstallationList": [
+        {"AppName": "UE_5.5", "InstallLocation": str(tmp_path)},
+        {"AppName": "UE_5.8", "InstallLocation": str(engine_root)},
+    ]}))
+    monkeypatch.setenv("ProgramData", str(tmp_path))
+
+    def missing(*args):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(engine.winreg, "OpenKey", missing)
+    assert engine.resolve_engine(str(project), None) == engine_root
+    executable.unlink()
+    with pytest.raises(InstanceError, match="engine_path"):
+        engine.resolve_engine(str(project), None)
 
 
 def test_new_managed_editor_uses_the_windowed_executable(tmp_path, monkeypatch):

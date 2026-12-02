@@ -32,7 +32,7 @@ static void OnPackageSavedForWatch(const FString&, UPackage* Package, FObjectPos
 
 static bool TickWatch(float)
 {
-    if (!IsInGameThread() || IsBridgeRequestActive() || IsGarbageCollecting() || GIsSavingPackage
+    if (!IsInGameThread() || IsBridgeRequestActive() || IsGarbageCollecting() || UE::IsSavingPackage()
         || (GEditor && GEditor->IsTransactionActive()))
     {
         return true;

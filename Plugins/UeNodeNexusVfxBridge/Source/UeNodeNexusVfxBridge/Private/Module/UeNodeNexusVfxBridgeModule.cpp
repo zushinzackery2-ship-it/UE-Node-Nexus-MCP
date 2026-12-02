@@ -9,6 +9,7 @@
 #include "NiagaraEmitter.h"
 #include "NiagaraSystem.h"
 #include "Niagara/Recovery/NexusNiagaraCheckpoint.h"
+#include "Niagara/Compilation/NexusNiagaraAssetCompilation.h"
 
 IMPLEMENT_MODULE(FUeNodeNexusVfxBridgeModule, UeNodeNexusVfxBridge)
 
@@ -60,6 +61,8 @@ const TArray<FVfxOperation>& VfxOperations()
 void FUeNodeNexusVfxBridgeModule::StartupModule()
 {
     UeNodeNexusBridge::RegisterVfxBuildIdentity();
+    verify(UeNodeNexusBridge::RegisterAssetCompileHandler(UNiagaraSystem::StaticClass()->GetClassPathName(),
+        UeNodeNexusBridge::NiagaraCompilation::Collect));
     const auto Observer = [](const UeNodeNexusBridge::Collaboration::FJson& Request, UObject* Asset, FString& Error)
     {
         using namespace UeNodeNexusBridge;
@@ -88,6 +91,7 @@ void FUeNodeNexusVfxBridgeModule::StartupModule()
 
 void FUeNodeNexusVfxBridgeModule::ShutdownModule()
 {
+    UeNodeNexusBridge::UnregisterAssetCompileHandler(UNiagaraSystem::StaticClass()->GetClassPathName());
     UeNodeNexusBridge::Collaboration::UnregisterObserver(TEXT("niagara_system"));
     UeNodeNexusBridge::Collaboration::UnregisterObserver(TEXT("niagara_emitter"));
     UeNodeNexusBridge::UnregisterBuildIdentity(TEXT("UeNodeNexusVfxBridge"));

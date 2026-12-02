@@ -91,13 +91,13 @@ bool ApplyNativeInput(UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter,
         return Reject(System, Emitter, Module, Name, Value, Error);
     }
     UNiagaraStackFunctionInput* Input = nullptr;
-    FNiagaraVariable ConversionSource;
+    FNiagaraVariable LinkedSource;
     UNiagaraScript* ConversionScript = nullptr;
     if (bReference)
     {
         Input = Context.Resolve(System, Emitter, Module, Variable, Error);
-        if (!Input || !(bConvert ? ResolveNativeConversion(*Input, Value, ConversionSource, ConversionScript, Error)
-            : ValidateLinkedParameter(System.GetExposedParameters(), *Input, Value, Error)))
+        if (!Input || !(bConvert ? ResolveNativeConversion(*Input, Value, LinkedSource, ConversionScript, Error)
+            : ResolveLinkedParameter(System.GetExposedParameters(), *Input, Value, LinkedSource, Error)))
         {
             return Reject(System, Emitter, Module, Name, Value, Error);
         }
@@ -138,26 +138,25 @@ bool ApplyNativeInput(UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter,
     {
         return Reject(System, Emitter, Module, Name, Value, Error);
     }
-    const FNiagaraParameterHandle Handle = FNiagaraParameterHandle(FName(*Value));
     const bool bWasLinked = Input->GetValueMode() == EMode::Linked;
-    Result->SetStringField(TEXT("before_linked"), bWasLinked ? Input->GetLinkedValueHandle().GetParameterHandleString().ToString() : FString());
+    Result->SetStringField(TEXT("before_linked"), bWasLinked ? Input->GetLinkedParameterValue().GetName().ToString() : FString());
     Result->SetNumberField(TEXT("before_mode"), static_cast<int32>(Input->GetValueMode()));
     if (bConvert)
     {
-        bChanged = !MatchesNativeConversion(*Input, ConversionSource, ConversionScript);
+        bChanged = !MatchesNativeConversion(*Input, LinkedSource, ConversionScript);
         if (bChanged)
         {
-            Input->SetLinkedInputViaConversionScript(ConversionSource, ConversionScript);
+            Input->SetLinkedParameterValueViaConversionScript(LinkedSource, *ConversionScript);
         }
         Result->SetStringField(TEXT("conversion_script"), ConversionScript->GetPathName());
-        Result->SetStringField(TEXT("source_type"), ConversionSource.GetType().GetName());
+        Result->SetStringField(TEXT("source_type"), LinkedSource.GetType().GetName());
     }
     else if (bLink)
     {
-        bChanged = !bWasLinked || Input->GetLinkedValueHandle() != Handle;
+        bChanged = !bWasLinked || Input->GetLinkedParameterValue() != LinkedSource;
         if (bChanged)
         {
-            Input->SetLinkedValueHandle(Handle);
+            Input->SetLinkedParameterValue(LinkedSource);
         }
     }
     else if (bReset)
@@ -181,8 +180,8 @@ bool ApplyNativeInput(UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter,
     {
         return Reject(System, Emitter, Module, Name, Value, Error);
     }
-    const bool bVerified = bConvert ? MatchesNativeConversion(*Input, ConversionSource, ConversionScript)
-        : (bLink ? Input->GetValueMode() == EMode::Linked && Input->GetLinkedValueHandle() == Handle
+    const bool bVerified = bConvert ? MatchesNativeConversion(*Input, LinkedSource, ConversionScript)
+        : (bLink ? Input->GetValueMode() == EMode::Linked && Input->GetLinkedParameterValue() == LinkedSource
             : (bReset ? !Input->CanReset() : LocalEqual(*Input, *Local)));
     if (!bVerified)
     {

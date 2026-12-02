@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
-#include "MaterialTypes.h"
+#include "Materials/MaterialParameters.h"
 
 namespace UeNodeNexusBridge::Transcode
 {

@@ -10,6 +10,7 @@ from ...errors import SyncError
 from ...sync.project import call_ok, export_operation
 from ...sync.status import query_ue
 from ..history import History
+from ..jobs.state import timed
 from ..semantic.snapshot import from_raw
 from ...storage.io import atomic_write, canonical, confined, digest, read_json
 
@@ -114,6 +115,7 @@ def export_batch(bridge, directory, operation: str, paths: list[str]) -> tuple[d
     return raw, absent
 
 
+@timed("observe")
 def capture(bridge, context, store, assets: list[str] | None = None, *,
             reference: str | None = None, discover=False, selectors=None, persist=True, fresh=()) -> dict:
     """Record what UE holds for ``assets``; every asset in ``fresh`` is exported.

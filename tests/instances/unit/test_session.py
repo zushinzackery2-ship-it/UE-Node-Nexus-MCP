@@ -92,3 +92,50 @@ def test_public_list_exposes_the_effective_shared_policy(session, lifecycle):
     response = execute("bridge_instance_list", dict(project_path=str(project)), session)
     assert response["ok"] and response["data"]["policy"] == service.policy_dict()
     assert len(response["data"]["instances"]) == 1
+
+
+@pytest.mark.parametrize("incoming", [7, None, 8, 9])
+def test_status_keeps_the_latest_live_context_for_scope_admission(session, incoming, monkeypatch):
+    identifier = session.current()["instance_id"]
+    session.observe(dict(instance_id=identifier, context_epoch=8))
+    cached = dict(session.current(), context_epoch=incoming, state="READY")
+    original_call = session.call
+    monkeypatch.setattr(session, "call", lambda action, payload=None:
+                        dict(cached) if action == "status" else original_call(action, payload))
+    result = session.status()
+    expected = 9 if incoming == 9 else 8
+    assert result["context_epoch"] == expected
+    assert session.current()["context_epoch"] == expected
+    with session.work_scope("viewport_camera_get") as scope:
+        assert scope.metadata()["context_epoch"] == expected
+    assert cached["context_epoch"] == incoming
+
+
+def test_reensure_same_process_preserves_live_context(session):
+    identifier = session.current()["instance_id"]
+    session.observe(dict(instance_id=identifier, context_epoch=8))
+    result = session.ensure(dict(mode="reuse_or_start", dry_run=False))
+    assert result["instance"]["context_epoch"] == 8
+    assert session.current()["context_epoch"] == 8
+
+
+def test_context_is_not_borrowed_across_instances(session, lifecycle):
+    service, _, _, project = lifecycle
+    first = session.current()["instance_id"]
+    session.observe(dict(instance_id=first, context_epoch=8))
+    other = project.with_name("Other.uproject")
+    other.touch()
+    session.ensure(dict(project_path=str(other), mode="reuse_or_start", dry_run=False))
+    ready(session, service)
+    session.observe(dict(instance_id=session.current()["instance_id"], context_epoch=1))
+    session.observe(dict(instance_id=first, context_epoch=99))
+    assert session.current()["instance_id"] != first
+    assert session.current()["context_epoch"] == 1
+
+
+def test_out_of_order_scope_observations_cannot_roll_back_context(session):
+    with session.work_scope("project_context_get") as scope:
+        for epoch in (8, 7, None):
+            scope.observe(dict(context_epoch=epoch))
+            assert scope.metadata()["context_epoch"] == 8
+            assert session.current()["context_epoch"] == 8

@@ -4,7 +4,7 @@
 
 1. Finish work, save the intended changes and close editors using the target
    engine. Install the archive's two plugin directories under
-   `UE_5.5/Engine/Plugins/Marketplace`. The paths must include
+   `UE_5.8/Engine/Plugins/Marketplace`. The paths must include
    `Engine/Plugins/Marketplace/UeNodeNexusBridge/UeNodeNexusBridge.uplugin` and
    `Engine/Plugins/Marketplace/UeNodeNexusVfxBridge/UeNodeNexusVfxBridge.uplugin`. Bridge must contain
    both Core and Guard DLLs plus the module manifest. VFX is optional.
@@ -50,7 +50,7 @@ https://github.com/zushinzackery2-ship-it/UE-Node-Nexus-MCP
 
 ## Compatibility
 
-UE 5.5 Launcher builds compile `Engine/Plugins/Marketplace`'s
+UE 5.8 Launcher builds compile `Engine/Plugins/Marketplace`'s
 rules in `MarketplaceRules.dll`; installing additional C++ modules under
 `Engine/Plugins/Editor` leaves them absent from the precompiled `UE5Rules.dll`.
 The repository's `tests/compile_check/install_engine.py` verifies and stages
@@ -63,12 +63,12 @@ After installation, `tests/compile_check/build_installed_project.bat` builds a
 complete C++ editor target against those engine plugins, exercising UHT's engine
 module rules as well as UBT rule discovery. Set `UE_NEXUS_ENGINE_DIR` first.
 
-The binaries target UE 5.5.4 Launcher on Windows x64, module BuildId `37670630`.
+The binaries target UE 5.8.4 Launcher on Windows x64, module BuildId `55116800`.
 They are editor Development binaries. Source is included for rebuilding against
 other engine builds; matching Python and plugin versions are required.
 The primary viewport diagnostic library includes input/state/history control,
 normal-draw phase capture, pixel/TSR probes and GPU profiling. Its renderer
-integration targets UE 5.5. The wheel's `guides/viewport_diagnostics.md` describes
+integration targets UE 5.8. The wheel's `guides/viewport_diagnostics.md` describes
 API contracts and native texture availability.
 
 Version 0.6.0 uses bridge contract 4 and lifecycle protocol 1. `bridge_capabilities_get` reports each loaded

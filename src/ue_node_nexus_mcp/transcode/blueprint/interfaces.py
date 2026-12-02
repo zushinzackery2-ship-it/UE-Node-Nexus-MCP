@@ -51,9 +51,13 @@ def fingerprint():
 
 
 @contextmanager
-def documents(items):
-    token = _interfaces.set(signatures(items))
+def use(records):
+    token = _interfaces.set(records)
     try:
         yield
     finally:
         _interfaces.reset(token)
+
+
+def documents(items):
+    return use(signatures(items))

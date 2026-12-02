@@ -72,7 +72,7 @@ UE-Node-Nexus-MCP/
 ```bat
 .venv\Scripts\python.exe -m pip install -e . pytest
 .venv\Scripts\python.exe -m pytest -q
-set "UE_NEXUS_ENGINE_DIR=D:\Unreal\UE_5.5"
+set "UE_NEXUS_ENGINE_DIR=D:\Unreal\UE_5.8"
 tests\compile_check\build_plugins.bat
 tests\compile_check\build_startup_fixture.bat
 tests\compile_check\compile_scene_tests.bat

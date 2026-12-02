@@ -31,7 +31,7 @@ static TSet<FString> RecoveryPackages(const FJson& Receipt)
 static FString MemoryDigest(UPackage* Package)
 {
     TArray<UObject*> Objects;
-    GetObjectsWithPackage(Package, Objects, true);
+    GetObjectsWithPackage(Package, Objects, EGetObjectsFlags::IncludeNestedObjects);
     Objects.Sort([](const UObject& A, const UObject& B)
     {
         return A.GetPathName() < B.GetPathName();

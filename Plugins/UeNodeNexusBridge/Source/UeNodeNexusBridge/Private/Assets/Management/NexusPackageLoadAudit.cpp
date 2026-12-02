@@ -1,5 +1,7 @@
 #include "NexusPackageLoadAudit.h"
 
+#include "Components/ActorComponent.h"
+#include "GameFramework/Actor.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/Blueprint.h"
@@ -46,12 +48,26 @@ static bool HasRegeneratedReplacement(FLinkerLoad& Linker, int32 Index, UPackage
 {
     const FString Path = Linker.GetExportPathName(Index);
     UObject* Replacement = StaticFindObject(UObject::StaticClass(), nullptr, *Path);
-    if (!IsValid(Replacement) || Replacement->GetOutermost() != Package
-        || (!Replacement->IsA<UFunction>() && !Replacement->IsA<UDynamicBlueprintBinding>()))
+    if (!IsValid(Replacement) || Replacement->GetOutermost() != Package)
     {
         return false;
     }
-    auto* Generated = Replacement->GetTypedOuter<UBlueprintGeneratedClass>();
+    UBlueprintGeneratedClass* Generated = Replacement->GetTypedOuter<UBlueprintGeneratedClass>();
+    if (auto* Component = Cast<UActorComponent>(Replacement))
+    {
+        AActor* Owner = Component->GetOwner();
+        const auto OuterIndex = Linker.ExportMap[Index].OuterIndex;
+        if (!Owner || !OuterIndex.IsExport() || Linker.ExportMap[OuterIndex.ToExport()].Object != Owner
+            || Component->CreationMethod != EComponentCreationMethod::SimpleConstructionScript || !Owner->OwnsComponent(Component))
+        {
+            return false;
+        }
+        Generated = Cast<UBlueprintGeneratedClass>(Owner->GetClass());
+    }
+    else if (!Replacement->IsA<UFunction>() && !Replacement->IsA<UDynamicBlueprintBinding>())
+    {
+        return false;
+    }
     const auto* Blueprint = Generated ? Cast<UBlueprint>(Generated->ClassGeneratedBy) : nullptr;
     if (!Blueprint || Blueprint->GeneratedClass != Generated || Blueprint->Status == BS_Error)
     {
@@ -102,6 +118,8 @@ TArray<FPackageLoadAudit> LoadPackagesAudited(const TArray<FString>& PackageName
                     Audit.RegeneratedExports.Add(Linker->GetExportPathName(Index));
                     continue;
                 }
+                UE_LOG(LogTemp, Display, TEXT("Nexus incomplete export=%s object=%s load_failed=%d filtered=%d"),
+                    *Linker->GetExportPathName(Index), *GetPathNameSafe(Export.Object), Export.bExportLoadFailed, Export.bWasFiltered);
                 Audit.FailedExports.Add(Export.ObjectName.ToString());
                 Audit.FailedExportPaths.Add(Linker->GetExportPathName(Index));
                 Audit.Error = TEXT("export_load_incomplete");

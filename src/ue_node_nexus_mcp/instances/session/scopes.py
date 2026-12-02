@@ -7,6 +7,7 @@ import uuid
 
 from ..errors import InstanceError, require
 from ...bridge.transport import make_pipe_name
+from .observation import merge_observation
 
 LOG = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ class WorkScope:
                 if not (missing or exited) or not self.data.get("waiting"):
                     raise
                 result = self._reacquire()
-                self.instance = dict(result["instance"])
+                self.instance = merge_observation(self.instance, result["instance"])
                 require(self.instance["state"] in ("READY", "IDLE", "BLOCKED"), "instance_starting",
                         "the same project is starting; poll bridge_instance_status", instance=self.instance)
                 self.target = make_pipe_name(self.instance["pid"])
@@ -74,8 +75,10 @@ class WorkScope:
 
     def observe(self, response: dict) -> None:
         if "context_epoch" in response:
-            self.instance["context_epoch"] = response["context_epoch"]
-            self.session.observe(dict(instance_id=self.instance["instance_id"], context_epoch=response["context_epoch"]))
+            row = merge_observation(self.instance, dict(instance_id=self.instance["instance_id"],
+                                                       context_epoch=response["context_epoch"]))
+            self.instance.update(row)
+            self.session.observe(row)
 
     @contextmanager
     def activate(self):

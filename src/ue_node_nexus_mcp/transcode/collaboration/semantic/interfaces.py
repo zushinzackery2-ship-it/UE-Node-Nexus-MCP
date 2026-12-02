@@ -6,11 +6,12 @@ collaboration artifact, so decoding them into documents happens here.
 
 from contextlib import contextmanager
 
-from ...interfaces import documents
+from ...interfaces import catalogs, documents
 from ...material.interfaces import signatures
 from ...schema.catalog import publish
 from ...storage.paths import object_path
 from .decode import to_document
+from .interface_cache import signatures as cached_signatures
 
 
 @contextmanager
@@ -22,7 +23,12 @@ def snapshots(items):
 
 @contextmanager
 def tree(store, entries):
-    with snapshots(store.objects.data(identifier, "snapshot") for identifier in entries.values()):
+    material, blueprint = {}, {}
+    for identifier in entries.values():
+        material_records, blueprint_records = cached_signatures(store, identifier)
+        material.update(material_records)
+        blueprint.update(blueprint_records)
+    with catalogs(material, blueprint):
         yield
 
 

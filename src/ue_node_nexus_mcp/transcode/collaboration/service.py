@@ -152,6 +152,10 @@ def fetch(bridge, context, workspace, action: str, paths, options: dict, proposa
     """Observe with publication then workspace locks held by the dispatcher."""
     from .workspace.files import select
 
+    # A live environment must be published before observation opens a merge:
+    # resolve/continue subsequently reopen this catalog without the editor.
+    ensure_schema(bridge, context)
+    workspace.schema = context.schema
     assets = select(workspace.root, workspace.state["files"], paths) if paths else None
     observation = capture(bridge, context, workspace.store, assets, reference=workspace.state["head"],
                           discover=options.get("discover", False), persist=not options.get("dry_run", True))

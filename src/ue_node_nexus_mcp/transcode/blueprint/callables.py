@@ -37,4 +37,4 @@ def local_records(document):
 def record(signature):
     params = [dict(item.to_raw(), dir="in") for item in signature.inputs]
     params.extend(dict(item.to_raw(), dir="out") for item in signature.outputs)
-    return dict(params=params, pure="Pure" in signature.flags)
+    return dict(params=params, pure="Pure" in signature.flags, static="Static" in signature.flags)

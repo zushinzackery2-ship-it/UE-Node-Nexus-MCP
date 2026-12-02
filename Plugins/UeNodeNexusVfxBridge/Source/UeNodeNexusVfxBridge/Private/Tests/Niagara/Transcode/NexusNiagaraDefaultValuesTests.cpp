@@ -155,7 +155,7 @@ bool FNexusNiagaraContextDefaults::RunTest(const FString& Parameters)
         }
         else
         {
-            Expected = FString::Printf(TEXT("@link(%s)"), *Input->GetLinkedValueHandle().GetParameterHandleString().ToString());
+            Expected = FString::Printf(TEXT("@link(%s)"), *Input->GetLinkedParameterValue().GetName().ToString());
             TestEqual(TEXT("field native default binding"), Expected, FString(TEXT("@link(Output.SampleVectorField.SampledVector)")));
         }
         FString Error;

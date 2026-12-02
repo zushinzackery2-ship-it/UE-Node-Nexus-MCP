@@ -9,6 +9,7 @@ from ...text.model import Decl, Section
 from ...errors import SyncError
 from .contracts import same_contract
 from ...scene.identifiers import canonical_key
+from ...raw.identity import owned_bindings
 
 
 def stable_id(key: str) -> str:
@@ -37,7 +38,7 @@ class Identities:
         self.asset = asset
         self.bindings = dict()
         self.sections = self.previous.get("semantic", dict()).get("sections", dict())
-        self.old_bindings = self.previous.get("bindings", dict())
+        self.old_bindings = owned_bindings(self.previous)
         if self.previous.get("semantic", {}).get("kind") == "scene":
             self.old_bindings = {identifier: dict(binding, physical=canonical_key(binding.get("physical", "")))
                                 for identifier, binding in self.old_bindings.items()}
@@ -45,16 +46,33 @@ class Identities:
         self.by_physical = dict()
         self.by_owner = dict()
         self.section_aliases = dict()
+        ambiguous = set()
         for key, section in self.sections.items():
             self.section_aliases[section_name(Section(section["name"], section["args"]))] = key
             for identifier, entity in section["entities"].items():
                 self.by_alias[(key, entity["alias"])] = identifier
         for identifier, binding in self.old_bindings.items():
             if binding.get("physical"):
+                if binding["physical"] in self.by_physical:
+                    ambiguous.add(binding["physical"])
                 self.by_physical[binding["physical"]] = identifier
                 owner = binding.get("meta", dict()).get("owner")
                 if owner:
                     self.by_owner[(owner, binding["physical"])] = identifier
+        for physical in ambiguous:
+            self.by_physical.pop(physical)
+
+    def matches(self, identifier, decl: Decl, family: str = "") -> bool:
+        binding = self.old_bindings.get(identifier, {})
+        meta = binding.get("meta", {})
+        owner = decl.meta.get("owner")
+        if owner and meta.get("owner") and owner != meta["owner"]:
+            return False
+        physical = canonical_key(str(decl.meta.get("physical") or decl.meta.get("guid") or ""))
+        if not physical or binding.get("physical") in (None, "", physical):
+            return True
+        return family == "niagara_renderer" and (binding.get("physical") == decl.meta.get("legacy_guid")
+                                                or physical == meta.get("legacy_guid"))
 
     def scope(self, section: Section) -> str:
         name = section_name(section)
@@ -64,15 +82,15 @@ class Identities:
         physical = canonical_key(str(decl.meta.get("physical") or decl.meta.get("guid") or ""))
         owner = str(decl.meta.get("owner") or "")
         alias_match = self.by_alias.get((scope, decl.id))
-        old_physical = self.old_bindings.get(alias_match, dict()).get("physical")
-        legacy_match = family == "niagara_renderer" and old_physical == decl.meta.get("legacy_guid")
-        if physical and old_physical not in (None, "", physical) and not legacy_match:
+        if not self.matches(alias_match, decl, family):
             alias_match = None
         known = self.by_owner.get((owner, physical)) if physical and owner else self.by_physical.get(physical)
-        identifier = decl.meta.get("semantic_id") or known or alias_match
+        explicit = decl.meta.get("semantic_id")
+        if explicit in self.old_bindings and not self.matches(explicit, decl, family):
+            explicit = None
+        identifier = explicit or known or alias_match
         if identifier is None:
-            # A renderer id is an object name that repeats across emitters, so the owning
-            # emitter is part of the identity: two emitters never share one entity.
+            # Inherited modules and renderers may legally share a physical GUID.
             if physical and owner:
                 source = f"physical:{owner}/{physical}"
             else:

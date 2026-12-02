@@ -19,7 +19,7 @@ FRestoreBlueprintScope::~FRestoreBlueprintScope()
 
 void FRestoreBlueprintScope::OnReload(EPackageReloadPhase Phase, FPackageReloadedEvent* Event)
 {
-    if (Phase != EPackageReloadPhase::PostPackageFixup || !Event
+    if (Phase != EPackageReloadPhase::PrePackageFixup || !Event
         || !Packages.Contains(Event->GetOldPackage()))
     {
         return;

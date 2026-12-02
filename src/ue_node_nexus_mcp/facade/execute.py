@@ -50,6 +50,9 @@ def execute_local_operation(operation: str, payload: dict[str, Any]) -> dict[str
     if operation == "safety_validate":
         from ..safety.tools import safety_validate
         return safety_validate(**payload)
+    if operation == "safety_cleanup":
+        from ..safety.tools import safety_cleanup
+        return safety_cleanup(**payload)
     if operation == "batch_execute":
         from .batch import batch_execute
 

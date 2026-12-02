@@ -28,3 +28,19 @@ def safety_validate(project_path: str, operations: list[dict], engine_path: str 
     except (InstanceError, OSError, ValueError) as error:
         detail = error.envelope()["error"] if isinstance(error, InstanceError) else dict(code="invalid_request", message=str(error))
         return dict(ok=False, operation="safety_validate", error=detail, diagnostics=[], warnings=[])
+
+
+def safety_cleanup(project_path: str, validation_ids: list[str] | None = None,
+                   baseline_ids: list[str] | None = None, dry_run: bool = True) -> dict:
+    """Preview or delete successful ended copies and archived baselines by receipt ID.
+
+    Omitted ID lists select recorded batches; empty lists select none. Receipts,
+    worker logs, failed validations and payloads with unverified exit are retained.
+    """
+    from .isolation.reclamation import cleanup
+
+    try:
+        return cleanup(project_path, validation_ids, baseline_ids, dry_run)
+    except (InstanceError, OSError, ValueError) as error:
+        detail = error.envelope()["error"] if isinstance(error, InstanceError) else dict(code="invalid_request", message=str(error))
+        return dict(ok=False, operation="safety_cleanup", error=detail, diagnostics=[], warnings=[])

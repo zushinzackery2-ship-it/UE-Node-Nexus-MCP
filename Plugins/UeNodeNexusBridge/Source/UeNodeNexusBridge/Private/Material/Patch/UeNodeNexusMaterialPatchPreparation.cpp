@@ -15,7 +15,7 @@ UObject* MakeMaterialPatchPreview(UObject* Asset)
     if (Copy)
     {
         TArray<UObject*> Objects;
-        GetObjectsWithOuter(Copy, Objects, true);
+        GetObjectsWithOuter(Copy, Objects, EGetObjectsFlags::IncludeNestedObjects);
         Objects.Add(Copy);
         for (UObject* Object : Objects)
         {

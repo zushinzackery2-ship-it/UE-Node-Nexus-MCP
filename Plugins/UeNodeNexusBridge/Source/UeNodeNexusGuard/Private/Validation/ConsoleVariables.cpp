@@ -6,7 +6,7 @@ namespace NexusLifecycle::Validation
 {
 namespace
 {
-bool RenderingVariable(const FString& Name)
+bool RenderingVariable(FStringView Name)
 {
     for (const TCHAR* Prefix : {TEXT("r."), TEXT("sg."), TEXT("fx."), TEXT("niagara."),
         TEXT("rhi."), TEXT("d3d11."), TEXT("d3d12."), TEXT("p."), TEXT("a."), TEXT("foliage."), TEXT("grass.")})
@@ -45,7 +45,7 @@ bool ValidateConsoleVariables(const TSharedPtr<FJsonObject>& Input, FString& Err
     for (const auto& Pair : Input->Values)
     {
         FString Value;
-        if (!RenderingVariable(Pair.Key) || !Pair.Value->TryGetString(Value))
+        if (!RenderingVariable(Pair.Key.ToView()) || !Pair.Value->TryGetString(Value))
         {
             Error = TEXT("reproduction requires a rendering variable and string value");
             return false;
@@ -68,12 +68,12 @@ TArray<FString> ApplyConsoleVariables(const TSharedPtr<FJsonObject>& Input)
             // its real variable. Console values already have their native text.
             Manager.RegisterConsoleVariable(*Pair.Key, *Value, TEXT("Nexus validation startup value"),
                 ECVF_Unregistered | ECVF_CreatedFromIni | ECVF_SetByConsole);
-            Pending.Add(Pair.Key);
+            Pending.Emplace(*Pair.Key);
             continue;
         }
         if (Variable->GetString() != Value)
         {
-            Pending.Add(Pair.Key);
+            Pending.Emplace(*Pair.Key);
         }
         // PostConfigInit precedes UObject initialization as well as RHIInit.
         // Value propagation is safe here; OnChanged delegates may create UObjects.

@@ -3,6 +3,7 @@
 #include "UeNodeNexusBridgeTranscodeApi.h"
 
 #include "Misc/ScopeExit.h"
+#include "Misc/StringOutputDevice.h"
 #include "Misc/DefaultValueHelper.h"
 #include "UObject/UnrealType.h"
 #include <charconv>

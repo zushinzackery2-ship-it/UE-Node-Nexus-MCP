@@ -20,6 +20,13 @@ struct FApplyFailure
     FString Message;
 };
 
+struct FBlueprintDefaultWrite
+{
+    int32 Index = INDEX_NONE;
+    FString Name;
+    FString Value;
+};
+
 // Mutable per-apply state shared by the verb appliers.
 struct FApplyContext
 {
@@ -34,8 +41,11 @@ struct FApplyContext
     TArray<FApplyFailure> Notes;
     // Final dispatcher signatures declared by this dry-run plan, before a skeleton exists.
     TMap<FName, TSharedPtr<FJsonObject>> DispatcherSignatures;
+    // Preserve authored property text across the compiler's default seed format.
+    TArray<FBlueprintDefaultWrite> BlueprintDefaults;
     bool bChanged = false;
     bool bDryRun = false;
+    bool bCompile = true;
 
     void Fail(int32 Index, const FString& Code, const FString& Message)
     {

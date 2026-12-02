@@ -6,6 +6,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "UeNodeNexusBridgeRequestDispatch.h"
 #include "UObject/UObjectGlobals.h"
+#include "Templates/GuardValueAccessors.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusSaveAdmission,
     "Nexus.Issues6.Transport.SaveAdmission",
@@ -21,7 +22,7 @@ bool FNexusSaveAdmission::RunTest(const FString& Parameters)
     Request->SetObjectField(TEXT("payload"), MakeShared<FJsonObject>());
     FString Body;
     {
-        TGuardValue<bool> Saving(GIsSavingPackage, true);
+        TGuardValueAccessors<bool> Saving([] { return UE::IsSavingPackage(); }, UE::SetIsSavingPackage, true);
         TestTrue(TEXT("engine saving predicate active"), UE::IsSavingPackage());
         Body = UeNodeNexusBridge::DispatchParsedRequest(Request);
     }

@@ -117,7 +117,7 @@ TSharedPtr<FJsonObject> HandleLevelActorPropertiesSet(const FString& Operation, 
     {
         ActorProperties::FPath Path;
         FString Error;
-        if (!ActorProperties::Resolve(Target, Pair.Key, Path, Error))
+        if (!ActorProperties::Resolve(Target, *Pair.Key, Path, Error))
         {
             auto Item = MakeShared<FJsonObject>();
             Item->SetStringField(TEXT("name"), Pair.Key);
@@ -139,7 +139,7 @@ TSharedPtr<FJsonObject> HandleLevelActorPropertiesSet(const FString& Operation, 
     int32 FailedCount = 0;
     for (const auto& Pair : (*Properties)->Values)
     {
-        auto Item = WriteItem(Actor, Payload, Pair.Key, Pair.Value, bDryRun, bChanged);
+        auto Item = WriteItem(Actor, Payload, *Pair.Key, Pair.Value, bDryRun, bChanged);
         bool bOk = true;
         Item->TryGetBoolField(TEXT("ok"), bOk);
         FailedCount += bOk ? 0 : 1;

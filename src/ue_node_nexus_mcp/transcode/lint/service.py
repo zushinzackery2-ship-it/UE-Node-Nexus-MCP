@@ -57,6 +57,13 @@ def lint_document(document: Document, kind: str, schema: SchemaLock | None, file
     if kind in ("material", "material_function"):
         lint_material_graph(document, kind, schema, sink)
     elif kind == "blueprint":
+        from ..blueprint.defaults import normalize_member_defaults
+
+        try:
+            document = normalize_member_defaults(document)
+        except SyncError as exc:
+            sink.error(exc.code, str(exc), line=exc.details.get("line"))
+            return sink
         lint_blueprint(document, schema, sink)
     elif kind == "material_instance":
         lint_instance(document, sink)

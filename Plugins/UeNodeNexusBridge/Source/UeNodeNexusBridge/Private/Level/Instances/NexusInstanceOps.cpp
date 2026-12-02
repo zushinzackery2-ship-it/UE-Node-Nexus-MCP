@@ -19,7 +19,7 @@ using namespace Scene;
 
 static UInstancedStaticMeshComponent* Target(const FObject& Payload)
 {
-    UInstancedStaticMeshComponent* Component = FindObject<UInstancedStaticMeshComponent>(nullptr, *String(Payload, TEXT("component_path")));
+    UInstancedStaticMeshComponent* Component = FindObject<UInstancedStaticMeshComponent>(nullptr, *Scene::String(Payload, TEXT("component_path")));
     return Component && SupportedActor(Component->GetOwner()) && !Component->IsTemplate()
         && GEditor && !GEditor->PlayWorld && Component->GetWorld() == GEditor->GetEditorWorldContext().World() ? Component : nullptr;
 }
@@ -41,8 +41,8 @@ TSharedPtr<FJsonObject> HandleComponentInstancesGet(const FString& Operation, co
     {
         return MakeOperationError(Operation, RequestId, TEXT("instances_unavailable"), Error);
     }
-    const FString Expected = String(Payload, TEXT("revision"));
-    if (!Expected.IsEmpty() && Expected != String(Data, TEXT("revision")))
+    const FString Expected = Scene::String(Payload, TEXT("revision"));
+    if (!Expected.IsEmpty() && Expected != Scene::String(Data, TEXT("revision")))
     {
         return MakeOperationError(Operation, RequestId, TEXT("instance_conflict"), TEXT("component changed between pages"));
     }
@@ -59,7 +59,7 @@ static bool BuildDesired(const FObject& Payload, const FObject& Current, FRows& 
     for (const auto& Value : Rows(Current, TEXT("instances")))
     {
         FObject Item = MakeShared<FJsonObject>(*Value->AsObject());
-        const FString Id = String(Item, TEXT("id"));
+        const FString Id = Scene::String(Item, TEXT("id"));
         ById.Add(Id, Item);
         Order.Add(Id);
     }
@@ -71,8 +71,8 @@ static bool BuildDesired(const FObject& Payload, const FObject& Current, FRows& 
             Error = TEXT("invalid_instance_operation");
             return false;
         }
-        const FString Verb = String(*Op, TEXT("op"));
-        FString Id = String(*Op, TEXT("id"));
+        const FString Verb = Scene::String(*Op, TEXT("op"));
+        FString Id = Scene::String(*Op, TEXT("id"));
         if (Verb == TEXT("add"))
         {
             if (Id.IsEmpty())
@@ -143,7 +143,7 @@ TSharedPtr<FJsonObject> HandleComponentInstancesPatch(const FString& Operation, 
     {
         return MakeOperationError(Operation, RequestId, TEXT("instances_unavailable"), Error);
     }
-    if (String(Payload, TEXT("revision")) != String(Current, TEXT("revision")))
+    if (Scene::String(Payload, TEXT("revision")) != Scene::String(Current, TEXT("revision")))
     {
         return MakeOperationError(Operation, RequestId, TEXT("instance_conflict"), TEXT("revision from component_instances_get is required"));
     }
@@ -205,7 +205,7 @@ TSharedPtr<FJsonObject> HandleComponentInstancesPatch(const FString& Operation, 
     FString ReadError;
     if (Instances::Export(Component, After, ReadError))
     {
-        Data->SetStringField(TEXT("revision"), String(After, TEXT("revision")));
+        Data->SetStringField(TEXT("revision"), Scene::String(After, TEXT("revision")));
     }
     FObject Response = MakeEnvelope(Operation, RequestId, bOk);
     Response->SetObjectField(TEXT("data"), Data);

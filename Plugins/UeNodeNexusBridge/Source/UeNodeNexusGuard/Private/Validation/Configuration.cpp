@@ -120,7 +120,7 @@ void ApplyConfiguration(const TSharedPtr<FJsonObject>& Input, EConfigurationPhas
                 const auto Row = Entry->AsObject();
                 Output.Add(FName(*Row->GetStringField(TEXT("key"))), FConfigValue(Expand(Row->GetStringField(TEXT("value")))));
             }
-            Snapshot.Add(Section.Key, MoveTemp(Output));
+            Snapshot.Add(*Section.Key, MoveTemp(Output));
         }
         ApplyConfigurationFile(*File, Snapshot, Phase);
         UE_LOG(LogTemp, Display, TEXT("Nexus configuration replay category=%s phase=%s source_sections=%d runtime_sections=%d reconstruction_sections=%d"),

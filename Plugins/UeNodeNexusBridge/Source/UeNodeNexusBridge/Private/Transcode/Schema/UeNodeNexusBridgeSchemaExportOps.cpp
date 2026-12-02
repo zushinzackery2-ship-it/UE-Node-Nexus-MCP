@@ -1,7 +1,7 @@
 #include "UeNodeNexusBridgeTranscode.h"
 #include "Schema/NexusDelegateSchema.h"
-#include "Material/ControlFlow/NexusMaterialControlFlow.h"
 #include "Schema/NexusSchema.h"
+#include "Object/NexusClassResolution.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/ActorComponent.h"
@@ -69,7 +69,6 @@ static TSharedPtr<FJsonObject> MaterialExpressionClasses()
             {
                 Outputs.Add(MakeShared<FJsonValueString>(Output.OutputName.IsNone() ? FString() : Output.OutputName.ToString()));
             }
-            AppendMaterialControlFlowPins(Cdo, Inputs, Outputs);
         }
         Record->SetArrayField(TEXT("inputs"), Inputs);
         Record->SetArrayField(TEXT("outputs"), Outputs);
@@ -163,7 +162,7 @@ static TSharedPtr<FJsonObject> RequestedFunctionSignatures(const TSharedPtr<FJso
         {
             continue;
         }
-        UClass* OwnerClass = Owner.StartsWith(TEXT("/")) ? LoadObject<UClass>(nullptr, *Owner) : UClass::TryFindTypeSlow<UClass>(Owner);
+        UClass* OwnerClass = ResolveClassByNameOrPath(Owner);
         UFunction* Function = OwnerClass ? OwnerClass->FindFunctionByName(FName(*Name)) : nullptr;
         if (Function != nullptr)
         {

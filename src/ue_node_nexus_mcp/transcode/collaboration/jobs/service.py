@@ -12,7 +12,7 @@ from ....instances.errors import InstanceError
 from ...errors import SyncError
 from ...storage.io import digest
 from ..history import History
-from .state import TERMINAL, active, update
+from .state import TERMINAL, active, timed, update
 from ....diagnostics.contracts.observation import capture
 from ....diagnostics.contracts.notice import normalize
 from ....diagnostics.contracts.workflows import attach_report, stored_fields, successful
@@ -93,10 +93,12 @@ def execute(store, identifier, runner):
         except Exception as exc:
             status = "failed"
             result = dict(status=status, error_count=1, error=dict(code="sync_job_failed", message=str(exc)))
-        result = reconcile_result(store, identifier, result)
+        with timed("receipt_reconcile", store, identifier):
+            result = reconcile_result(store, identifier, result)
         status = "cancelled" if result.get("interruption") else ("succeeded" if successful(result) else "failed")
         attach_report(result, record["operation"], observed.last, recorded=True)
-    result_id = store.objects.put("sync_result", result)
+    with timed("history_serialization", store, identifier):
+        result_id = store.objects.put("sync_result", result)
     update(store, identifier, status="completing", result_status=status, result_id=result_id,
            result_error=result.get("error"), completed_assets=result.get("completed_assets", []), **stored_fields(result))
     return dict(ok=status == "succeeded", data=result, error=result.get("error"))
@@ -146,8 +148,9 @@ def observe(store, action, options):
             raise SyncError("job_not_done", "job has no completed result", report(record))
         if not record.get("result_id"):
             result = reconcile_result(store, identifier, dict(report(record), job_status=record["status"], error_count=1))
-            return attach_report(result, record["operation"], recorded=True)
-        result = dict(store.objects.data(record["result_id"], "sync_result"), job_id=identifier, job_status=record["status"])
+            return attach_report(dict(result, stage_timings=record.get("stage_timings", {})), record["operation"], recorded=True)
+        result = dict(store.objects.data(record["result_id"], "sync_result"), job_id=identifier, job_status=record["status"],
+                      stage_timings=record.get("stage_timings", {}))
         if (record.get("error") or {}).get("code") in ("task_completion_failed", "task_worker_failed", "task_evidence_missing"):
             result.update(status="failed", error_count=max(1, result.get("error_count", 0)), error=record["error"],
                           **stored_fields(record))
@@ -157,7 +160,7 @@ def observe(store, action, options):
 
 def report(record):
     keys = ("workspace_id", "operation", "status", "submitted_at", "started_at", "finished_at", "source_commit",
-            "stage", "schema_progress", "validation_progress", "updated_at", "current_asset", "planned_assets", "completed_assets", "deadline_at", "cancel_requested", "cancel_pending", "error", *DIAGNOSTIC_FIELDS)
+            "stage", "stage_timings", "phase_started_at", "schema_progress", "validation_progress", "updated_at", "current_asset", "planned_assets", "completed_assets", "deadline_at", "cancel_requested", "cancel_pending", "error", *DIAGNOSTIC_FIELDS)
     result = dict((key, record[key]) for key in keys if key in record)
     result.update(action="job_status", job_id=record["id"], durable=True, revision=record["generation"],
                   completed=record["status"] in TERMINAL,

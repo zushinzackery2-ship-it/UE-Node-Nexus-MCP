@@ -136,6 +136,7 @@ FBridgeAssetCompileDiagnostics CollectAssetCompileDiagnostics(UObject* Asset, co
         return MaterialResourceStatus(Instance, true);
     }
 
+    DispatchAssetCompileHandler(Asset, AssetPath, true, Result);
     return Result;
 }
 }

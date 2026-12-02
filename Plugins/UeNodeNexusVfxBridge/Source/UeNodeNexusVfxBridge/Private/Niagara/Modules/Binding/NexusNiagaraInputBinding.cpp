@@ -3,6 +3,7 @@
 
 #include "Internationalization/Regex.h"
 #include "NiagaraEmitterHandle.h"
+#include "NiagaraEmitterEditorData.h"
 #include "NiagaraGraph.h"
 #include "NiagaraNodeFunctionCall.h"
 #include "NiagaraScriptVariable.h"
@@ -13,10 +14,41 @@
 #include "ViewModels/Stack/NiagaraParameterHandle.h"
 #include "ViewModels/Stack/NiagaraStackEntry.h"
 #include "ViewModels/Stack/NiagaraStackFunctionInput.h"
+#include "ViewModels/Stack/NiagaraStackScriptItemGroup.h"
 #include "ViewModels/Stack/NiagaraStackViewModel.h"
+#include "UObject/Package.h"
 
 namespace UeNodeNexusBridge::VfxTranscode
 {
+namespace
+{
+void SetSummaryPresentation(UNiagaraEmitterEditorData& Data, bool bSummary)
+{
+    UPackage* Package = Data.GetOutermost();
+    const bool bWasDirty = Package->IsDirty();
+    Data.SetShowSummaryView(bSummary);
+    Package->SetDirtyFlag(bWasDirty);
+}
+}
+
+FInputBindingContext::~FInputBindingContext()
+{
+    Reset();
+}
+
+void FInputBindingContext::Reset()
+{
+    ViewModel.Reset();
+    for (const auto& WeakData : SummaryEmitters)
+    {
+        if (auto* Data = WeakData.Get())
+        {
+            SetSummaryPresentation(*Data, true);
+        }
+    }
+    SummaryEmitters.Reset();
+}
+
 bool ResolveModuleInput(UNiagaraNodeFunctionCall& Module, const FString& Name,
     FNiagaraVariable& Variable, FInputBindingError& Error)
 {
@@ -84,11 +116,12 @@ bool ValidateUserParameter(const FNiagaraUserRedirectionParameterStore& Store,
     return true;
 }
 
-bool ValidateLinkedParameter(const FNiagaraUserRedirectionParameterStore& Store,
-    UNiagaraStackFunctionInput& Input, const FString& Parameter, FInputBindingError& Error)
+bool ResolveLinkedParameter(const FNiagaraUserRedirectionParameterStore& Store,
+    UNiagaraStackFunctionInput& Input, const FString& Parameter, FNiagaraVariable& Source, FInputBindingError& Error)
 {
     if (Parameter.StartsWith(TEXT("User.")))
     {
+        Source = FNiagaraVariable(Input.GetInputType(), FName(*Parameter));
         return ValidateUserParameter(Store, Parameter, Input.GetInputType(), Error);
     }
     static const FRegexPattern Pattern(TEXT("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+"));
@@ -99,19 +132,23 @@ bool ValidateLinkedParameter(const FNiagaraUserRedirectionParameterStore& Store,
         Error.Message = TEXT("linked input requires a complete Namespace.Name handle");
         return false;
     }
-    TArray<FNiagaraParameterHandle> Handles;
-    TMap<FNiagaraVariable, UNiagaraScript*> Conversions;
-    // Niagara filters by assignable type, execution stage and writes preceding this module.
-    Input.GetAvailableParameterHandles(Handles, Conversions, false);
-    const FNiagaraParameterHandle Requested = FNiagaraParameterHandle(FName(*Parameter));
-    if (Handles.Contains(Requested))
+    TSet<UNiagaraStackFunctionInput::FNiagaraAvailableParameterInfo> Parameters;
+    Input.GetAvailableParameters(Parameters, {false, false});
+    const FName Requested(*Parameter);
+    TArray<FString> Available;
+    int32 Matches = 0;
+    for (const auto& Info : Parameters)
+    {
+        Available.AddUnique(Info.Variable.GetName().ToString());
+        if (Info.Variable.GetName() == Requested)
+        {
+            Source = FNiagaraVariable(Info.Variable);
+            ++Matches;
+        }
+    }
+    if (Matches == 1)
     {
         return true;
-    }
-    TArray<FString> Available;
-    for (const FNiagaraParameterHandle& Handle : Handles)
-    {
-        Available.AddUnique(Handle.GetParameterHandleString().ToString());
     }
     Available.Sort();
     Error.Code = TEXT("linked_parameter_unavailable");
@@ -123,6 +160,14 @@ bool ValidateLinkedParameter(const FNiagaraUserRedirectionParameterStore& Store,
 UNiagaraStackEntry* FInputBindingContext::ResolveRoot(UNiagaraSystem& System,
     FNiagaraEmitterHandle& Emitter, FInputBindingError& Error)
 {
+    auto* EmitterData = Emitter.GetInstance().GetEmitterData();
+    auto* EditorData = EmitterData ? Cast<UNiagaraEmitterEditorData>(EmitterData->GetEditorData()) : nullptr;
+    if (EditorData && EditorData->ShouldShowSummaryView())
+    {
+        // Keep real script groups alive for the complete input transition.
+        SummaryEmitters.AddUnique(EditorData);
+        SetSummaryPresentation(*EditorData, false);
+    }
     if (!ViewModel.IsValid())
     {
         FNiagaraSystemViewModelOptions Options;
@@ -152,19 +197,30 @@ UNiagaraStackEntry* FInputBindingContext::ResolveRoot(UNiagaraSystem& System,
     return nullptr;
 }
 
+TArray<UNiagaraStackScriptItemGroup*> FInputBindingContext::ResolveScriptGroups(
+    UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter, FInputBindingError& Error)
+{
+    TArray<UNiagaraStackScriptItemGroup*> Groups;
+    UNiagaraStackEntry* Root = ResolveRoot(System, Emitter, Error);
+    if (Root)
+    {
+        Root->GetUnfilteredChildrenOfType(Groups, false);
+    }
+    return Groups;
+}
+
 UNiagaraStackFunctionInput* FInputBindingContext::Resolve(UNiagaraSystem& System,
     FNiagaraEmitterHandle& Emitter, UNiagaraNodeFunctionCall& Module,
     const FNiagaraVariable& Variable, FInputBindingError& Error)
 {
-    UNiagaraStackEntry* Root = ResolveRoot(System, Emitter, Error);
-    if (!Root)
-    {
-        return nullptr;
-    }
     TArray<UNiagaraStackFunctionInput*> Matches;
     TArray<UNiagaraStackFunctionInput*> Inputs;
     TArray<FString> Candidates;
-    Root->GetUnfilteredChildrenOfType(Inputs, true);
+    for (auto* Group : ResolveScriptGroups(System, Emitter, Error))
+    {
+        // The summary can mirror these same inputs, including in full view.
+        Group->GetUnfilteredChildrenOfType(Inputs, true);
+    }
     for (UNiagaraStackFunctionInput* Input : Inputs)
     {
         if (&Input->GetInputFunctionCallNode() == &Module)

@@ -150,6 +150,9 @@ static TSharedPtr<FJsonObject> CreateNiagaraSystemAsset(
     {
         UNiagaraSystemFactoryNew::InitializeSystem(System, bCreateDefaultNodes);
     }
+    // Finish Niagara post-load before authors add emitters. A first readiness
+    // query would otherwise merge emitter scripts after their compilation.
+    System->EnsureFullyLoaded();
     FAssetRegistryModule::AssetCreated(System);
     System->MarkPackageDirty();
     System->PostEditChange();

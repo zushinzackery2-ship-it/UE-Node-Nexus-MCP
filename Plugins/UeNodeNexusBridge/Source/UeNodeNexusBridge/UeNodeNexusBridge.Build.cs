@@ -12,6 +12,7 @@ public class UeNodeNexusBridge : ModuleRules
         PrivateIncludePaths.AddRange(new string[]
         {
             System.IO.Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Private"),
+            System.IO.Path.Combine(EngineDirectory, "Source", "Runtime", "Renderer", "Internal"),
             System.IO.Path.Combine(ModuleDirectory, "Private", "Animation"),
             System.IO.Path.Combine(ModuleDirectory, "Private", "Audio"),
             System.IO.Path.Combine(ModuleDirectory, "Private", "Assets"),

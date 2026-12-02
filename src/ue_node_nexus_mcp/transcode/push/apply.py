@@ -17,6 +17,7 @@ from .commit import commit_files
 from .diagnostics import apply_diagnostics
 from .model import Prepared, PushOptions, PushResult, row
 from .recovery import record_failure, recovery_path
+from ..raw.identity import result_ids
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ def commit_snapshot(context: ProjectContext, state: SyncState, item: Prepared, r
     ensure_source_unchanged(item)
     if object_path(str(raw.get("asset_path", ""))) != item.status.asset_path or raw.get("kind") != item.status.kind:
         raise SyncError("invalid_export", "apply returned an export for a different asset or kind")
-    extra_ids = dict((str(guid), str(identifier)) for identifier, guid in (data.get("id_map") or dict()).items())
+    extra_ids = result_ids(raw, item.document, data.get("id_map") or {})
     snapshot = render_snapshot(
         context.project, raw, item.base,
         order_override=local_order_from_document(item.document), extra_ids=extra_ids, schema=context.schema,

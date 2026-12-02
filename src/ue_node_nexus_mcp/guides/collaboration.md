@@ -96,8 +96,8 @@ version and replays staged and unstaged changes separately. `status` reports
 both layers, branch movement, active conflicts, pending applies and file paths.
 `workspaces` reads metadata and pending-record summaries without scanning files.
 Inspect one workspace with `status`; use `show(merge_id=...)` or `show(apply_id=...)`
-for an individual record's complete evidence. Repository format 2 indexes record
-ownership and lifecycle state; existing repositories migrate once on first open.
+for an individual record's complete evidence. Repository format 3 indexes record
+ownership, job linkage and lifecycle state; existing repositories migrate once on first open.
 
 MaterialFunction interfaces are resolved from the complete candidate during
 planning and replanning. Verified function receipts update the dynamic catalog.
@@ -135,6 +135,12 @@ elapsed seconds and local durable I/O timings (creation, lookup, write, flush an
 replacement). Migration checkpoints are bounded to twice per second, with explicit
 phase and completion updates. Cancellation stops between
 durable operations before the manifest is committed; the old catalog stays readable.
+
+`stage_timings` retains cumulative wall seconds for `observe`, `merge`,
+`receipt_reconcile` and `history_serialization`; `phase_started_at` identifies a
+currently measured phase. Nested phases overlap, so compare the values with the
+job's `started_at` / `finished_at` rather than summing them. Receipt reconciliation
+loads metadata for the current job and full bodies only for its completed receipts.
 
 Results live in the repository and can be read from another MCP session. Cancellation and optional
 `deadline_seconds` stop between atomic asset operations; committed receipts stay

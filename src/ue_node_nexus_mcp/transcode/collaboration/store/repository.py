@@ -94,9 +94,9 @@ class Store:
         result["generation"] = row[1]
         return result
 
-    def records(self, category: str, *, workspace_id=None, exclude_status=(), exclude_phase=(), summary=False) -> list[dict]:
+    def records(self, category: str, *, workspace_id=None, job_id=None, exclude_status=(), exclude_phase=(), summary=False) -> list[dict]:
         with self.db.connection() as connection:
-            return record_queries.query(connection, category, workspace_id=workspace_id, exclude_status=exclude_status,
+            return record_queries.query(connection, category, workspace_id=workspace_id, job_id=job_id, exclude_status=exclude_status,
                                         exclude_phase=exclude_phase, summary=summary)
 
     def put_record(self, category: str, identifier: str, payload: dict, roots: Iterable[str] = (), expected: int | None = None, connection=None) -> int:

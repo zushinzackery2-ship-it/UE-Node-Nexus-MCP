@@ -39,6 +39,10 @@ FBridgeAssetCompileDiagnostics InspectAssetDiagnostics(UObject* Asset, const FSt
         Result.bSupported = true;
         Result.State = TEXT("unknown");
     }
+    else
+    {
+        DispatchAssetCompileHandler(Asset, AssetPath, false, Result);
+    }
     return Result;
 }
 }

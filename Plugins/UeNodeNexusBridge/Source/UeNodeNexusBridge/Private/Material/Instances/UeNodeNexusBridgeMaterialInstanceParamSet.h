@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "MaterialTypes.h"
+#include "Materials/MaterialParameters.h"
 
 class UMaterialInstanceConstant;
 class UTexture;

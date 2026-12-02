@@ -27,7 +27,7 @@ bool ReleaseDiscardedAssetObject(const FString& ObjectPath)
     // a replacement must get fresh factory defaults and its own identity.
     const FName RetiredName = MakeUniqueObjectName(GetTransientPackage(), Existing->GetClass(), Existing->GetFName());
     if (!Existing->Rename(*RetiredName.ToString(), GetTransientPackage(),
-        REN_DontCreateRedirectors | REN_ForceNoResetLoaders | REN_NonTransactional | REN_DoNotDirty))
+        REN_DontCreateRedirectors | REN_NonTransactional | REN_DoNotDirty))
     {
         return false;
     }

@@ -12,7 +12,7 @@
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "Factories/MaterialParameterCollectionFactoryNew.h"
 #include "Materials/MaterialParameterCollection.h"
-#include "Transcode/Blueprint/Apply/UeNodeNexusBridgeTranscodeBlueprintApply.h"
+#include "Object/NexusClassResolution.h"
 #include "Factories/TextureRenderTargetFactoryNew.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialFunction.h"
@@ -95,7 +95,7 @@ UObject* CreateDataAsset(UPackage* Package, FName AssetName, const FString& Pare
     UClass* DataAssetClass = UUeNodeNexusBridgeDataAsset::StaticClass();
     if (!ParentClassPath.IsEmpty())
     {
-        DataAssetClass = Transcode::ResolveClassByNameOrPath(ParentClassPath);
+        DataAssetClass = ResolveClassByNameOrPath(ParentClassPath);
     }
     if (DataAssetClass == UMaterialParameterCollection::StaticClass())
     {
@@ -137,7 +137,7 @@ bool CheckAssetCreate(
         {
             return true;
         }
-        const UClass* DataAssetClass = Transcode::ResolveClassByNameOrPath(ParentClassPath);
+        const UClass* DataAssetClass = ResolveClassByNameOrPath(ParentClassPath);
         if (DataAssetClass == nullptr)
         {
             OutError = FString::Printf(TEXT("data asset class could not be loaded: %s"), *ParentClassPath);

@@ -26,14 +26,14 @@ bool FNexusNiagaraUserInterface::RunTest(const FString& Parameters)
     const FNiagaraVariable Material(FNiagaraTypeDefinition(UMaterial::StaticClass()), TEXT("User.Material"));
 
     TArray<UObject*> ObjectsBefore;
-    GetObjectsWithOuter(System, ObjectsBefore, false);
+    GetObjectsWithOuter(System, ObjectsBefore, EGetObjectsFlags::None);
     TestTrue(TEXT("declare empty int array without accessing UObject storage"), SetParameterValueText(Store, Integer, TEXT("None"), true));
     TestTrue(TEXT("declare empty float array"), SetParameterValueText(Store, Floating, TEXT("None"), true));
     TestTrue(TEXT("declare empty vector array"), SetParameterValueText(Store, Vector, TEXT("None"), true));
     TestEqual(TEXT("empty interface round trip"), ParameterValueText(Store, Integer), FString(TEXT("None")));
     TestNull(TEXT("explicit None preserves null interface"), Store.GetDataInterface(Integer));
     TArray<UObject*> ObjectsAfter;
-    GetObjectsWithOuter(System, ObjectsAfter, false);
+    GetObjectsWithOuter(System, ObjectsAfter, EGetObjectsFlags::None);
     TestEqual(TEXT("explicit None does not allocate discarded interfaces"), ObjectsAfter.Num(), ObjectsBefore.Num());
 
     auto* Integers = NewObject<UNiagaraDataInterfaceArrayInt32>();
@@ -59,10 +59,10 @@ bool FNexusNiagaraUserInterface::RunTest(const FString& Parameters)
     TestEqual(TEXT("ordinary UObject round trip"), ParameterValueText(Store, Material), FString(TEXT("None")));
     auto* MaterialObject = NewObject<UMaterial>();
     TestTrue(TEXT("set ordinary UObject beside interfaces"), SetParameterValueText(Store, Material, MaterialObject->GetPathName(), false));
-    TestEqual(TEXT("ordinary UObject pointer"), Store.GetUObject(Material), static_cast<UObject*>(MaterialObject));
+    TestEqual(TEXT("ordinary UObject pointer"), Store.GetUObject(Material).Get(), static_cast<UObject*>(MaterialObject));
     TestTrue(TEXT("clear interface beside ordinary UObject"), SetParameterValueText(Store, Integer, TEXT("None"), true));
     TestNull(TEXT("cleared interface"), Store.GetDataInterface(Integer));
-    TestEqual(TEXT("clearing interface preserves UObject"), Store.GetUObject(Material), static_cast<UObject*>(MaterialObject));
+    TestEqual(TEXT("clearing interface preserves UObject"), Store.GetUObject(Material).Get(), static_cast<UObject*>(MaterialObject));
 
     FNiagaraParameterStore UnownedStore;
     TestFalse(TEXT("missing parameter is not implicitly added"), SetParameterValueText(UnownedStore, Integer, TEXT("None"), false));

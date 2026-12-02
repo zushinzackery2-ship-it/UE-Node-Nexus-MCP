@@ -15,7 +15,7 @@ from .records import DDL as RECORD_DDL, migration_sql
 from .errors import database_error
 
 LOG = logging.getLogger(__name__)
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 DDL = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS objects
@@ -66,15 +66,24 @@ class Database:
             if version == FORMAT_VERSION:
                 return
             connection.execute("PRAGMA journal_mode=WAL")
-            started = time.monotonic()
-            migration = migration_sql() if version < 2 else ""
-            try:
-                connection.executescript("BEGIN IMMEDIATE;\n" + DDL + RECORD_DDL + migration + f"\nPRAGMA user_version={FORMAT_VERSION};\nCOMMIT;")
-            except sqlite3.DatabaseError:
-                connection.rollback()
-                raise
-            if version < FORMAT_VERSION:
-                LOG.info("repository_migrated path=%s from=%s to=%s elapsed_seconds=%.3f", self.path, version, FORMAT_VERSION, time.monotonic() - started)
+        started = time.monotonic()
+        with self.connection(write=True) as connection:
+            # Another process can migrate while this connection waits for the
+            # write lock. ALTER TABLE decisions must use the version under it.
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version > FORMAT_VERSION:
+                raise SyncError("store_version", f"repository format {version} exceeds supported {FORMAT_VERSION}")
+            if version == FORMAT_VERSION:
+                return
+            migration = migration_sql(version)
+            schema = DDL + (migration + RECORD_DDL if version == 2 else RECORD_DDL + migration)
+            # The statements contain only our fixed DDL and JSON selectors.
+            # executescript would commit the lock before running the migration.
+            for statement in schema.split(";"):
+                if statement.strip():
+                    connection.execute(statement)
+            connection.execute(f"PRAGMA user_version={FORMAT_VERSION}")
+        LOG.info("repository_migrated path=%s from=%s to=%s elapsed_seconds=%.3f", self.path, version, FORMAT_VERSION, time.monotonic() - started)
 
     def handle(self) -> sqlite3.Connection:
         connection = getattr(self.local, "connection", None)

@@ -145,7 +145,7 @@ def level_actors_list(
 
 @default_tool()
 def asset_compile(asset_path: str) -> dict[str, Any]:
-    """Compile or recompile a Blueprint or material asset and return structured diagnostics."""
+    """Compile Blueprint, Material, MaterialFunction, MaterialInstanceConstant or NiagaraSystem; Niagara requires the VFX bridge."""
     require_non_empty_string(asset_path, "asset_path")
     return _call("asset_compile", {"asset_path": asset_path})
 

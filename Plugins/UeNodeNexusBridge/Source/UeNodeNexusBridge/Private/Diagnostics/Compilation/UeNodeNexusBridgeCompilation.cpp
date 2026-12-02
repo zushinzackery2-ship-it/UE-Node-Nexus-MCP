@@ -50,7 +50,7 @@ FBridgeAssetCompileDiagnostics MaterialResourceStatus(UMaterialInterface* Materi
         UMaterialInstance* Instance = Cast<UMaterialInstance>(Current);
         Current = Instance ? Instance->Parent : nullptr;
     }
-    FMaterialResource* Resource = Material ? Material->GetMaterialResource(GMaxRHIFeatureLevel) : nullptr;
+    FMaterialResource* Resource = Material ? Material->GetMaterialResource(GMaxRHIShaderPlatform) : nullptr;
     if (Material)
     {
         Result.AssetClass = Material->GetClass()->GetPathName();
@@ -61,7 +61,7 @@ FBridgeAssetCompileDiagnostics MaterialResourceStatus(UMaterialInterface* Materi
         const FGuid StateId = BaseMaterial->StateId;
         const auto StillCurrent = [&]()
         {
-            FMaterialResource* CurrentResource = Material->GetMaterialResource(GMaxRHIFeatureLevel);
+            FMaterialResource* CurrentResource = Material->GetMaterialResource(GMaxRHIShaderPlatform);
             if (CurrentResource == Resource && Material->GetMaterial() == BaseMaterial && BaseMaterial->StateId == StateId)
             {
                 Resource = CurrentResource;
@@ -140,7 +140,11 @@ TSharedPtr<FJsonObject> CompileDiagnosticsJson(const FBridgeAssetCompileDiagnost
     Json->SetNumberField(TEXT("error_count"), Result.ErrorCount);
     Json->SetNumberField(TEXT("warning_count"), Result.WarningCount);
     Json->SetNumberField(TEXT("duration_ms"), Result.DurationMs);
-    Json->SetStringField(TEXT("readiness_scope"), TEXT("target_resources_rhi_submission"));
+    Json->SetStringField(TEXT("readiness_scope"), Result.ReadinessScope);
+    if (Result.Details)
+    {
+        Json->SetObjectField(TEXT("details"), Result.Details);
+    }
     return Json;
 }
 }

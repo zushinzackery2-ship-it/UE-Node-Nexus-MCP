@@ -34,7 +34,7 @@ def main():
     source = package.is_relative_to(ROOT / "src")
     if source == args.installed:
         parser.error("installed runs require installed Python imports; source runs require PYTHONPATH=src")
-    engine = Path(os.environ.get("UE_NEXUS_ENGINE_DIR", "D:/Program Files/Epic Games/UE_5.5"))
+    engine = Path(os.environ.get("UE_NEXUS_ENGINE_DIR", "D:/Program Files/Epic Games/UE_5.8"))
     directory = ROOT / "build/stress" / (time.strftime("%Y%m%d-%H%M%S") + ("-installed" if args.installed else "-source"))
     project_root = directory / "Project"
     project_root.mkdir(parents=True)

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 if not defined UE_NEXUS_ENGINE_DIR (
-    echo ERROR: Set UE_NEXUS_ENGINE_DIR to your Unreal Engine 5.5 installation.
+    echo ERROR: Set UE_NEXUS_ENGINE_DIR to your Unreal Engine 5.8 installation.
     exit /b 2
 )
 call "%~dp0vs_env.bat"

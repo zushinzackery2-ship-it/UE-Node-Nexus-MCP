@@ -9,6 +9,7 @@ from functools import lru_cache
 from ...errors import SyncError
 from ...storage.io import OBJECT_ID
 from ..store.repository import Store
+from ..jobs.state import timed
 
 REVISION = re.compile(r"^(.*?)([~^])([0-9]*)$")
 
@@ -34,6 +35,7 @@ class History:
     def commit(self, identifier: str) -> dict:
         return self.store.objects.data(identifier, "commit")
 
+    @timed("history_serialization")
     def create(self, tree: str, parents: list[str], message: str, author: str = "",
                operation: str = "commit", **metadata) -> str:
         parent_data = [self.commit(parent) for parent in parents]

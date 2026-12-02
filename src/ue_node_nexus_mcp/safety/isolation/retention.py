@@ -13,7 +13,6 @@ import logging
 import os
 from pathlib import Path
 import re
-import shutil
 import time
 
 from ...instances.identity.processes import is_alive
@@ -107,19 +106,28 @@ def keep_count() -> int:
 
 
 def prune(validation_directory: Path, keep: int | None = None) -> list[str]:
-    """Delete held copies beyond ``keep``; only identifier-named directories are eligible."""
+    """Reclaim successful receipt-owned copies; failure evidence stays inspectable."""
+    from ...coordination.file_lock import FileLock, LockBusy
+    from ...instances.errors import InstanceError
+    from ...transcode.errors import SyncError
+    from .reclamation import checked_path, reclaim, validation_candidate
+
     holding = holding_directory(validation_directory)
     if not holding.is_dir():
         return []
     keep = keep_count() if keep is None else max(0, int(keep))
-    copies = [entry for entry in holding.iterdir() if entry.is_dir() and IDENTIFIER.match(entry.name)]
+    copies = [entry for entry in holding.iterdir() if entry.is_dir() and IDENTIFIER.fullmatch(entry.name)]
     copies.sort(key=lambda entry: entry.stat().st_mtime, reverse=True)
     removed = []
     for entry in copies[keep:]:
         try:
-            shutil.rmtree(entry)
-            removed.append(entry.name)
-        except OSError as error:
+            lock = validation_directory / entry.name / "reclamation.lock"
+            checked_path(lock)
+            with FileLock(lock, holder=dict(action="validation_prune")):
+                candidate = validation_candidate(validation_directory, entry.name)
+                if reclaim(candidate, False)["action"] == "removed":
+                    removed.append(entry.name)
+        except (InstanceError, SyncError, LockBusy, OSError, ValueError) as error:
             LOG.warning("validation=%s prune failed: %s", entry.name, error)
     return removed
 

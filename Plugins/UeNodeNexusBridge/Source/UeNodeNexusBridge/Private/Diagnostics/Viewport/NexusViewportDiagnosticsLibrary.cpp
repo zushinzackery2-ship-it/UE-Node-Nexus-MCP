@@ -12,7 +12,7 @@
 #include "RenderingThread.h"
 #include "SceneManagement.h"
 #include "SceneRendering.h"
-#include "ScenePrivate.h"
+#include "SceneViewState.h"
 #include "UeNodeNexusBridgeJson.h"
 #include "Viewport/Capture/NexusCapture.h"
 

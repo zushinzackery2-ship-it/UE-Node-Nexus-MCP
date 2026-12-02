@@ -18,6 +18,7 @@ from ..sync.pull import export_raw
 from ..sync.status import AssetStatus
 from .model import Prepared, PushOptions, PushResult, row
 from .recovery import load_recovery
+from ..raw.identity import native_ids, result_ids
 
 LOGGER = logging.getLogger(__name__)
 
@@ -63,8 +64,8 @@ def prepare_item(bridge: BridgeCall, context: ProjectContext, status: AssetStatu
         base = None
     elif base is None:
         raise SyncError("base_missing", f"{status.asset_path} needs a live base; pull first or push with force=local")
-    ids = dict((identifier, guid) for guid, identifier in (base or dict()).get("ids", dict()).items())
-    plan = build_plan(document, base_document(base, context.schema) if base is not None else None, status.kind, ids, context.schema)
+    before = base_document(base, context.schema) if base is not None else None
+    plan = build_plan(document, before, status.kind, native_ids(before) if before else {}, context.schema)
     diagnostics = [Diagnostic(entry.severity, entry.code, entry.message, label, entry.line) for entry in plan.diagnostics]
     result.diagnostics.extend(diagnostics)
     if plan.has_errors:
@@ -85,6 +86,11 @@ def live_base(bridge: BridgeCall, context: ProjectContext, status: AssetStatus, 
     ids, order = bookkeeping_from_base(previous)
     ids = dict(ids or dict())
     ids.update((recovery or dict()).get("ids") or dict())
+    if recovery and recovery.get("id_map"):
+        document, sink = parse(recovery["local_text"])
+        if sink.has_errors:
+            raise SyncError("invalid_recovery", "saved recovery text cannot identify native apply results")
+        ids.update(result_ids(raw, document, recovery["id_map"]))
     _, ids, order = document_from_raw(raw, ids, order, context.schema)
     LOGGER.info("sync rebase asset=%s recovery=%s", status.asset_path, recovery is not None)
     return with_bookkeeping(raw, ids, order)

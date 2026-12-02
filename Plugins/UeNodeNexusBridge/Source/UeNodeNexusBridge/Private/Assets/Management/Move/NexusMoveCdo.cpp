@@ -79,7 +79,7 @@ TArray<TSharedPtr<FJsonValue>> CdoReferences(const TMap<FSoftObjectPath, FSoftOb
     for (TObjectIterator<UClass> It; It; ++It)
     {
         UClass* Class = *It;
-        UObject* Cdo = Class->ClassDefaultObject;
+        UObject* Cdo = Class->GetDefaultObject(false);
         if (!IsValid(Cdo) || Class->ClassGeneratedBy || Class->HasAnyClassFlags(CLASS_Deprecated | CLASS_NewerVersionExists))
         {
             continue;

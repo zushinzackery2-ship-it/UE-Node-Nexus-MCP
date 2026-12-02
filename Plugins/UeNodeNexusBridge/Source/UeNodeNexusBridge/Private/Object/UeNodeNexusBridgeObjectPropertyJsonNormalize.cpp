@@ -53,7 +53,7 @@ TSharedPtr<FJsonObject> NormalizeStructJson(const UStruct* Struct, const TShared
     for (const auto& Pair : Json->Values)
     {
         // Called only after recursive validation has resolved every field.
-        const FProperty* Property = ResolveStructJsonField(Struct, Pair.Key);
+        const FProperty* Property = ResolveStructJsonField(Struct, *Pair.Key);
         Result->SetField(Property->GetAuthoredName(), NormalizeValue(Property, Pair.Value));
     }
     return Result;

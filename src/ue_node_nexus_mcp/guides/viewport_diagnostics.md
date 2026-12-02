@@ -2,7 +2,7 @@
 
 `unreal.NexusViewportDiagnosticsLibrary` is part of the engine-installed
 `UeNodeNexusBridge`. Its eight methods retain the Shadetest Python names and
-run on the editor game thread. Renderer probes use UE 5.5 private structures
+run on the editor game thread. Renderer probes use UE 5.8 private structures
 and require binaries built for the same engine.
 
 | Python method | Result / effect |

@@ -37,8 +37,8 @@ bool ValidateNodeValue(const UEdGraphNode* Node, const FProperty* Property, cons
         }
         for (const auto& Pair : Value->AsObject()->Values)
         {
-            if (!ValidateNodeValue(nullptr, ResolveStructJsonField(Struct->Struct, Pair.Key), Pair.Value,
-                Path + TEXT(".") + Pair.Key, Error))
+            if (!ValidateNodeValue(nullptr, ResolveStructJsonField(Struct->Struct, *Pair.Key), Pair.Value,
+                Path + TEXT(".") + *Pair.Key, Error))
             {
                 return false;
             }
@@ -136,7 +136,7 @@ bool ConfigureBlueprintNodeProperties(UEdGraphNode* Node,
         {
             FString Before;
             FString After;
-            if (!ApplyBlueprintNodeProperty(Node, Pair.Key, Pair.Value, Pass == 0, false,
+            if (!ApplyBlueprintNodeProperty(Node, *Pair.Key, Pair.Value, Pass == 0, false,
                 Before, After, Error))
             {
                 return false;

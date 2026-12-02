@@ -23,7 +23,7 @@ static void AddEmitterDataFields(FNiagaraEmitterHandle* Handle, TSharedPtr<FJson
     }
     Data->SetBoolField(TEXT("local_space"), EmitterData->bLocalSpace);
     Data->SetBoolField(TEXT("determinism"), EmitterData->bDeterminism);
-    Data->SetBoolField(TEXT("interpolated_spawning"), EmitterData->bInterpolatedSpawning != 0);
+    Data->SetBoolField(TEXT("interpolated_spawning"), EmitterData->InterpolatedSpawnMode == ENiagaraInterpolatedSpawnMode::Interpolation);
     Data->SetNumberField(TEXT("random_seed"), EmitterData->RandomSeed);
     Data->SetStringField(TEXT("sim_target"), StaticEnum<ENiagaraSimTarget>()->GetNameStringByValue(static_cast<int64>(EmitterData->SimTarget)));
     Data->SetNumberField(TEXT("renderer_count"), EmitterData->GetRenderers().Num());
@@ -84,7 +84,10 @@ static bool ApplyEmitterField(UNiagaraSystem* System, FNiagaraEmitterHandle* Han
         bool bValue = false;
         if (Param->TryGetBoolField(TEXT("value"), bValue))
         {
-            EmitterData->bInterpolatedSpawning = bValue;
+            if (bValue || EmitterData->InterpolatedSpawnMode == ENiagaraInterpolatedSpawnMode::Interpolation)
+            {
+                EmitterData->InterpolatedSpawnMode = bValue ? ENiagaraInterpolatedSpawnMode::Interpolation : ENiagaraInterpolatedSpawnMode::NoInterpolation;
+            }
             return true;
         }
     }

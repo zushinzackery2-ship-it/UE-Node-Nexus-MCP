@@ -16,18 +16,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusPropertyImportComplete,
 bool FNexusPropertyImportComplete::RunTest(const FString& Parameters)
 {
     auto* Context = NewObject<UInputMappingContext>();
-    auto* Property = FindFProperty<FArrayProperty>(Context->GetClass(), TEXT("Mappings"));
+    auto* Property = FindFProperty<FStructProperty>(Context->GetClass(), TEXT("DefaultKeyMappings"));
     if (!TestNotNull(TEXT("input mappings property"), Property))
     {
         return false;
     }
     const auto Schema = UeNodeNexusBridge::Transcode::ValueSchema(Property);
-    const auto Fields = Schema->GetObjectField(TEXT("element"))->GetObjectField(TEXT("fields"));
+    const auto Fields = Schema->GetObjectField(TEXT("fields"))->GetObjectField(TEXT("Mappings"))->GetObjectField(TEXT("element"))->GetObjectField(TEXT("fields"));
     TestFalse(TEXT("transient trigger state cannot be imported"), Fields->GetObjectField(TEXT("bHasAlwaysTickTrigger"))->GetBoolField(TEXT("text_importable")));
     TestFalse(TEXT("transient ignore state cannot be imported"), Fields->GetObjectField(TEXT("bShouldBeIgnored"))->GetBoolField(TEXT("text_importable")));
     TestTrue(TEXT("persistent input key is described"), Fields->HasField(TEXT("Key")));
     const bool Imported = UeNodeNexusBridge::ApplyPropertyText(
-        Context, Property, TEXT("((Key=F10,PlayerMappableOptions=(Name=\"\")))"));
+        Context, Property, TEXT("(Mappings=((Key=F10)))"));
     if (!TestTrue(TEXT("native key text imports"), Imported)
         || !TestEqual(TEXT("one mapping imported"), Context->GetMappings().Num(), 1))
     {
@@ -35,14 +35,14 @@ bool FNexusPropertyImportComplete::RunTest(const FString& Parameters)
     }
     TestEqual(TEXT("key round trips"), Context->GetMappings()[0].Key, EKeys::F10);
     TestFalse(TEXT("trailing text is rejected"), UeNodeNexusBridge::ApplyPropertyText(
-        Context, Property, TEXT("((Key=F9)) trailing")));
+        Context, Property, TEXT("(Mappings=((Key=F9))) trailing")));
     TestEqual(TEXT("failed import retains array size"), Context->GetMappings().Num(), 1);
     TestEqual(TEXT("failed import retains original key"), Context->GetMappings()[0].Key, EKeys::F10);
     TestFalse(TEXT("reflected member syntax cannot replace native key syntax"), UeNodeNexusBridge::ApplyPropertyText(
-        Context, Property, TEXT("((Key=(KeyName=F9)))")));
+        Context, Property, TEXT("(Mappings=((Key=(KeyName=F9))))")));
     TestEqual(TEXT("partial import retains original key"), Context->GetMappings()[0].Key, EKeys::F10);
     TestTrue(TEXT("trailing whitespace is accepted"), UeNodeNexusBridge::ApplyPropertyText(
-        Context, Property, TEXT("((Key=F9)) \t")));
+        Context, Property, TEXT("(Mappings=((Key=F9))) \t")));
     TestEqual(TEXT("complete replacement commits"), Context->GetMappings()[0].Key, EKeys::F9);
     return true;
 }

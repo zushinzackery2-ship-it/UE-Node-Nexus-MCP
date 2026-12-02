@@ -28,15 +28,18 @@ def apply_diagnostics(response: Any, item: Prepared, file: str, result: PushResu
             str(failure.get("message", "plan verb failed")), file, line,
         ))
     lines = dict((decl.id, decl.line) for _, decl in item.document.iter_decls())
-    ids = dict((guid, identifier) for identifier, guid in item.plan.ids.items())
-    ids.update((str(guid), str(identifier)) for identifier, guid in (data.get("id_map") or dict()).items())
+    ids = {}
+    for identifier, guid in dict(item.plan.ids, **(data.get("id_map") or {})).items():
+        ids.setdefault(str(guid), set()).add(identifier)
     for diagnostic in [*(data.get("diagnostics") or []), *(response.get("diagnostics") or [])]:
         if not isinstance(diagnostic, dict):
             continue
         severity = "error" if str(diagnostic.get("severity", "error")).lower() == "error" else "warning"
+        candidates = ids.get(str(diagnostic.get("node_id", "")), set())
+        line = lines.get(next(iter(candidates))) if len(candidates) == 1 else None
         result.diagnostics.append(Diagnostic(
             severity, str(diagnostic.get("code", "compile")), str(diagnostic.get("message", "")),
-            file, lines.get(ids.get(str(diagnostic.get("node_id", "")), "")),
+            file, line,
         ))
     error = response.get("error")
     error = error if isinstance(error, dict) else dict()

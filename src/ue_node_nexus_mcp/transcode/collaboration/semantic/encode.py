@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ...blueprint.classes import node_identity, node_name
+from ...blueprint.defaults import normalize_member_defaults
 from ...text.model import Document
 from ...raw.simple import DERIVED_PARAMETER_ARRAYS, INSTANCE_TYPES
 from ...errors import SyncError
@@ -81,6 +82,8 @@ def section_types(section, document, schema, raw):
 
 
 def encode(document: Document, kind: str, previous: dict | None, namespace: str, schema=None, *, raw=None) -> tuple[dict, dict, dict]:
+    if kind == "blueprint":
+        document = normalize_member_defaults(document)
     identities = Identities(previous, namespace, document.header.asset)
     evidence = raw if raw is not None else (previous or dict()).get("raw", dict())
     context = Encoding(document, kind, identities, schema, evidence, signature_contracts(evidence), dict())

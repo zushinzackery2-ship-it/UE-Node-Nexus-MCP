@@ -1,4 +1,5 @@
 #include "UeNodeNexusBridgeTranscode.h"
+#include "Transcode/Blueprint/Apply/NexusBlueprintVariableDefaults.h"
 #include "UeNodeNexusCollaboration.h"
 #include "Apply/NexusApplyAssetCreate.h"
 #include "Apply/UeNodeNexusBridgeTranscodeApplyResult.h"
@@ -138,6 +139,7 @@ static TSharedPtr<FJsonObject> ApplyAsset(const FString& Operation, const FStrin
 
     FApplyContext Context;
     Context.bDryRun = bDryRun;
+    Context.bCompile = bCompile;
     const TSharedPtr<FJsonObject>* Ids = nullptr;
     if (Payload->TryGetObjectField(TEXT("ids"), Ids) && Ids != nullptr)
     {
@@ -170,6 +172,10 @@ static TSharedPtr<FJsonObject> ApplyAsset(const FString& Operation, const FStrin
     if (!bDryRun && bCompile)
     {
         Compile = CollectAssetCompileDiagnostics(Asset, AssetPath, true);
+    }
+    if (!bDryRun && (!bCompile || Compile.bOk))
+    {
+        FinishBlueprintDefaults(Cast<UBlueprint>(Asset), Context);
     }
     if (!bDryRun && (Context.bChanged || bCreated))
     {

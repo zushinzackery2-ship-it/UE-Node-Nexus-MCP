@@ -57,12 +57,15 @@ static FString Canonical(const TSharedPtr<FJsonValue>& Value)
     if (Value->Type == EJson::Object)
     {
         TArray<FString> Keys;
-        Value->AsObject()->Values.GetKeys(Keys);
+        for (const auto& Field : Value->AsObject()->Values)
+        {
+            Keys.Emplace(*Field.Key);
+        }
         Keys.Sort();
         FString Text = TEXT("{");
         for (const FString& Key : Keys)
         {
-            const FString Encoded = Canonical(Value->AsObject()->Values[Key]);
+            const FString Encoded = Canonical(Value->AsObject()->TryGetField(Key));
             Text += FString::FromInt(Key.Len()) + TEXT(":") + Key + FString::FromInt(Encoded.Len()) + TEXT(":") + Encoded;
         }
         return Text + TEXT("}");

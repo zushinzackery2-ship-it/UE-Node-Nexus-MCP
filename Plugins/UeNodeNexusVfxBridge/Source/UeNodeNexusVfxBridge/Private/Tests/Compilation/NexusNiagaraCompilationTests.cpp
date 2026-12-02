@@ -9,6 +9,7 @@
 #include "NiagaraSystem.h"
 #include "NiagaraSystemFactoryNew.h"
 #include "UeNodeNexusNiagaraOps.h"
+#include "Diagnostics/NexusAssetCompilation.h"
 
 using namespace UeNodeNexusBridge;
 
@@ -46,14 +47,23 @@ bool FNexusNiagaraGpuCompilation::RunTest(const FString& Parameters)
     const auto Result = Response->GetObjectField(TEXT("data"));
     TestTrue(TEXT("public synchronous compile is ready"), Result->GetBoolField(TEXT("ready_to_run")));
     TestEqual(TEXT("public compile state is explicit"), Result->GetStringField(TEXT("compile_state")), FString(TEXT("ready")));
+    const auto Generic = CollectAssetCompileDiagnostics(System, System->GetPathName(), true);
+    TestTrue(TEXT("generic asset compiler requests and waits for the Niagara domain"), Generic.bSupported && Generic.bRan && Generic.bOk);
+    const auto GenericJson = CompileDiagnosticsJson(Generic, true);
+    TestEqual(TEXT("generic readiness scope states CPU and GPU coverage"), GenericJson->GetStringField(TEXT("readiness_scope")), FString(TEXT("niagara_system_scripts_cpu_gpu")));
+    TestTrue(TEXT("generic compiler retains actual system readiness"), GenericJson->GetObjectField(TEXT("details"))->GetBoolField(TEXT("ready_to_run")));
+    auto& Inactive = Data->SpawnScriptProps.Script->GetVMExecutableData();
+    Inactive.LastCompileStatus = ENiagaraScriptCompileStatus::NCS_Error;
+    Inactive.ErrorMsg = TEXT("Nexus fixture: inactive CPU script history");
+    TestTrue(TEXT("GPU system ignores inactive CPU script history"), NiagaraCompilation::Runnable(System));
+    const auto Dormant = InspectAssetDiagnostics(System, System->GetPathName());
+    TestTrue(TEXT("generic status follows native execution validity"), Dormant.bOk);
+    TestEqual(TEXT("inactive CPU script history is not a blocking error"), Dormant.ErrorCount, 0);
     // A finished script with failed executable data is not runnable. GPU
     // emitter CPU bytecode is deliberately not used as this oracle.
     auto& Executable = System->GetSystemUpdateScript()->GetVMExecutableData();
     Executable.ByteCode.Reset();
-    Executable.OptimizedByteCode.Reset();
-#if VECTORVM_SUPPORTS_EXPERIMENTAL
     Executable.ExperimentalContextData.Reset();
-#endif
     Executable.LastCompileStatus = ENiagaraScriptCompileStatus::NCS_Error;
     Executable.ErrorMsg = TEXT("Nexus fixture: finished compilation failed");
     TestTrue(TEXT("engine readiness alone still reports completion"), System->IsReadyToRun());
@@ -63,6 +73,11 @@ bool FNexusNiagaraGpuCompilation::RunTest(const FString& Parameters)
     NiagaraCompilation::AppendStatus(System, Status);
     TestFalse(TEXT("summary rejects the invalid finished system"), Status->GetBoolField(TEXT("ready_to_run")));
     TestTrue(TEXT("failure retains script diagnostics"), Status->GetArrayField(TEXT("compile_scripts")).Num() > 0);
+    const auto Invalid = InspectAssetDiagnostics(System, System->GetPathName());
+    TestTrue(TEXT("generic passive status supports the Niagara domain"), Invalid.bSupported && !Invalid.bRan);
+    TestFalse(TEXT("generic passive status rejects the invalid completed script"), Invalid.bOk);
+    TestEqual(TEXT("generic passive status identifies failed compilation"), Invalid.State, FString(TEXT("failed")));
+    TestTrue(TEXT("generic passive status retains the first script error"), Invalid.ErrorCount > 0 && Invalid.Diagnostics.Num() > 0);
     return true;
 }
 #endif

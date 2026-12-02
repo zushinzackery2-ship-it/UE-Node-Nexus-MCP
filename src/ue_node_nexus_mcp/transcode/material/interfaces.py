@@ -52,10 +52,13 @@ def signatures(items):
 
 
 @contextmanager
-def documents(items):
-    records = signatures(items)
+def use(records):
     token = _interfaces.set(records)
     try:
         yield
     finally:
         _interfaces.reset(token)
+
+
+def documents(items):
+    return use(signatures(items))

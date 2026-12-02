@@ -36,7 +36,14 @@ def lint_links(section, document, schema, sink):
         # EdGraphSchema_K2.cpp::ArePinTypesCompatible must remain the authority here.
         if real_precision(left) and real_precision(right):
             continue
-        if (left.get("category"), left.get("subcategory", "")) != (right.get("category"), right.get("subcategory", "")):
+        # UE exports NAME_None as "None"; authored primitive pins leave it empty.
+        left_subcategory = left.get("subcategory") or ""
+        right_subcategory = right.get("subcategory") or ""
+        if left_subcategory == "None":
+            left_subcategory = ""
+        if right_subcategory == "None":
+            right_subcategory = ""
+        if (left.get("category"), left_subcategory) != (right.get("category"), right_subcategory):
             sink.error("explicit_conversion_required",
                        f"{link.src}.{source['name']} -> {link.dst}.{target['name']} needs an explicit numeric conversion node",
                        line=link.line)

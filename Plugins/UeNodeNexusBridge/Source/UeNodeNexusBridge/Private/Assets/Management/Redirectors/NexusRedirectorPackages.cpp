@@ -98,7 +98,7 @@ bool ResolveRedirectorPackages(TArray<FRedirectorPackage>& Packages, const TArra
                 Entry.Redirectors.Add(Redirector);
             }
             return true;
-        }, false);
+        }, EGetObjectsFlags::None);
         if (Entry.Redirectors.IsEmpty())
         {
             Progress.Error = TEXT("redirector_package_unavailable: ") + Audit.PackageName;

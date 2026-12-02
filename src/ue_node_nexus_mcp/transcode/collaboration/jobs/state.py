@@ -48,6 +48,34 @@ def active(store, identifier):
         _job.reset(token)
 
 
+@contextmanager
+def timed(stage, store=None, identifier=None):
+    """Publish phase progress without adding cancellation boundaries to settlement."""
+    context = (store, identifier) if store is not None else _job.get()
+    if context is None:
+        yield
+        return
+    store, identifier = context
+    previous = store.record("sync_job", identifier)
+    update(store, identifier, stage=stage, phase_started_at=time.time(), current_asset=None,
+           schema_progress=None, validation_progress=None)
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        elapsed = time.perf_counter() - started
+        with store.db.connection(write=True):
+            record = store.record("sync_job", identifier)
+            timings = dict(record.get("stage_timings", {}))
+            timings[stage] = timings.get(stage, 0) + elapsed
+            changes = dict(stage_timings=timings)
+            if record.get("stage") == stage:
+                changes.update(stage=previous.get("stage"), phase_started_at=previous.get("phase_started_at"))
+            update(store, identifier, **changes)
+        store.event("sync_job_phase", job_id=identifier, stage=stage, elapsed_seconds=elapsed,
+                    total_seconds=timings[stage])
+
+
 def checkpoint(stage=None, asset=None, completed=False, schema_progress=None, validation_progress=None,
                planned_assets=None, refresh_assets=None):
     context = _job.get()

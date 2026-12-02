@@ -51,6 +51,16 @@
       "summary": "Validate asset or PIE/render operations in a copied project, preserving runtime/crash evidence and requiring normal worker exit."
     },
     {
+      "name": "safety_cleanup",
+      "kind": "write",
+      "group": "core",
+      "risk": "medium",
+      "hidden": false,
+      "local": true,
+      "default_response": "full",
+      "summary": "Preview or reclaim successful ended validation copies and archived baselines by Nexus receipt IDs, retaining diagnostics and failure evidence."
+    },
+    {
       "name": "bridge_capabilities_get",
       "kind": "read",
       "group": "core",
@@ -218,7 +228,7 @@
       "hidden": false,
       "local": false,
       "default_response": "delta",
-      "summary": "Compile or recompile an asset."
+      "summary": "Compile Blueprint, Material, MaterialFunction, MaterialInstanceConstant or NiagaraSystem and return structured diagnostics; NiagaraSystem requires the VFX bridge."
     },
     {
       "name": "asset_validate",

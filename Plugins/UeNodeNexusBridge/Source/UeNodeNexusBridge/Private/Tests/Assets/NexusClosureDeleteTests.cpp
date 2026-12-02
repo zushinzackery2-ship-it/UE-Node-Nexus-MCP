@@ -139,7 +139,6 @@ bool FNexusDeleteClosureIncompleteDependency::RunTest(const FString& Parameters)
     // Loading the dependent first also loads Base. Its missing export must be
     // audited even when Base is already resident by the time its turn arrives.
     AddExpectedError(TEXT("Unable to load Orphan"), EAutomationExpectedErrorFlags::Contains, 1);
-    AddExpectedError(TEXT("Gone/BP_Gone"), EAutomationExpectedErrorFlags::Contains, 0);
     const auto Response = UeNodeNexusBridge::HandleAssetDeleteBatch(TEXT("asset_delete_batch"), TEXT("incomplete"), Request(Paths, false));
     TestFalse(TEXT("a dropped dependency export refuses the whole deletion"), Response->GetBoolField(TEXT("ok")));
     TestTrue(TEXT("every closure file survives refusal"), FPackageName::DoesPackageExist(BasePackage) && FPackageName::DoesPackageExist(ChildPackage));

@@ -87,6 +87,14 @@ def property_result(operation, actual):
     field = fields.get(name)
     rows = actual.get("raw", dict()).get("props", []) if section == "asset" else []
     if section == "defaults":
+        variables = actual.get("raw", dict()).get("blueprint", dict()).get("variables", [])
+        variable = next((row for row in variables if row.get("name", "").casefold() == name.casefold()), None)
+        if variable:
+            from ...blueprint.types import type_text
+
+            native_type = variable.get("type", {})
+            contract = variable.get("value_schema") or (type_text(native_type) if isinstance(native_type, dict) else native_type)
+            return write_differences(operation.get("value"), variable.get("default"), contract, ("variables", name, "default"))
         rows = actual.get("raw", dict()).get("blueprint", dict()).get("defaults", [])
     native = next((row for row in rows if row.get("name") == name), None)
     contract = (native or dict()).get("value_schema") or (native or field or dict()).get("type", "text")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import winreg
 
@@ -26,6 +27,13 @@ def resolve_engine(project: str, configured: str | None) -> Path:
                 return Path(winreg.QueryValueEx(key, name)[0]).resolve(strict=True)
         except FileNotFoundError:
             continue
+    manifest = Path(os.environ.get("ProgramData", "C:/ProgramData")) / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+    if association and manifest.is_file():
+        for entry in json.loads(manifest.read_text(encoding="utf-8-sig")).get("InstallationList", []):
+            if entry.get("AppName") == f"UE_{association}" and entry.get("InstallLocation"):
+                root = Path(entry["InstallLocation"])
+                if (root / "Engine/Binaries/Win64/UnrealEditor.exe").is_file():
+                    return root.resolve()
     raise InstanceError("engine_required", "set engine_path for this project's EngineAssociation", dict(association=association))
 
 

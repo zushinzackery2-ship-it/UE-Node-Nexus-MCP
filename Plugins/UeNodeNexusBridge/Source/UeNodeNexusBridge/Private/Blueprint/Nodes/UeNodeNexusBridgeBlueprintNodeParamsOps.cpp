@@ -171,9 +171,9 @@ TSharedPtr<FJsonObject> HandleBlueprintNodeParamsSet(const FString& Operation, c
     for (const auto& Pair : (*Params)->Values)
     {
         FString Error;
-        if (!ApplyParamObject(Graph, Node, NodeId, Pair.Key, Pair.Value, true, Diff, Error))
+        if (!ApplyParamObject(Graph, Node, NodeId, *Pair.Key, Pair.Value, true, Diff, Error))
         {
-            return MakeOperationError(Operation, RequestId, TEXT("param_write_failed"), Pair.Key + TEXT(": ") + Error);
+            return MakeOperationError(Operation, RequestId, TEXT("param_write_failed"), FString(*Pair.Key) + TEXT(": ") + Error);
         }
     }
     Diff = MakeEmptyDiff();
@@ -188,9 +188,9 @@ TSharedPtr<FJsonObject> HandleBlueprintNodeParamsSet(const FString& Operation, c
     for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Params)->Values)
     {
         FString Error;
-        if (!ApplyParamObject(Graph, Node, NodeId, Pair.Key, Pair.Value, bDryRun, Diff, Error))
+        if (!ApplyParamObject(Graph, Node, NodeId, *Pair.Key, Pair.Value, bDryRun, Diff, Error))
         {
-            Diagnostics.Add(MakeShared<FJsonValueObject>(MakeDiagnostic(TEXT("error"), TEXT("param_write_failed"), Pair.Key + TEXT(": ") + Error, Blueprint->GetPathName(), TEXT("UeNodeNexusBridge"))));
+            Diagnostics.Add(MakeShared<FJsonValueObject>(MakeDiagnostic(TEXT("error"), TEXT("param_write_failed"), FString(*Pair.Key) + TEXT(": ") + Error, Blueprint->GetPathName(), TEXT("UeNodeNexusBridge"))));
             continue;
         }
         bChanged = true;

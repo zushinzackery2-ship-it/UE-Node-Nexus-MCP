@@ -48,15 +48,10 @@ def regraph(graph: dict[str, Any], name: str, suffix: str) -> dict[str, Any]:
 
 
 def reemitter(emitter: dict[str, Any], name: str, suffix: str) -> dict[str, Any]:
-    """Copy of a Niagara emitter whose modules and renderers get fresh guids."""
+    """Inherited emitters retain their modules' and renderers' physical GUIDs."""
     clone = copy.deepcopy(emitter)
     clone["name"] = name
     clone["guid"] = str(emitter.get("guid", "")) + suffix
-    for stack in clone.get("stacks") or []:
-        for module in stack.get("modules") or []:
-            module["guid"] = str(module.get("guid", "")) + suffix
-    for renderer in clone.get("renderers") or []:
-        renderer["guid"] = str(renderer.get("guid", "")) + suffix
     return clone
 
 
@@ -114,10 +109,10 @@ def test_niagara_ids_are_unique_across_emitters() -> None:
     document, ids, order = document_from_raw(raw)
 
     assert duplicate_ids(ids) == set()
-    assert ids["M-1"] == "spawn_rate" and ids["M-1-B"] == "spawn_rate_2"
-    assert ids["M-2-B"] == "initialize_particle_2"
-    assert ids["M-3-B"] == "gravity_force_2"
-    assert ids["R-1-B"] == "sprite_2"
+    assert ids["E-1/M-1"] == "spawn_rate" and ids["E-1-B/M-1"] == "spawn_rate_2"
+    assert ids["E-1-B/M-2"] == "initialize_particle_2"
+    assert ids["E-1-B/M-3"] == "gravity_force_2"
+    assert ids["E-1-B/R-1"] == "sprite_2"
     text = emit(document)
     assert "[stack Sparks2/ParticleUpdate]" in text
     assert "gravity_force_2 : GravityForce(Gravity=(X=0,Y=0,Z=-980)) !disabled" in text

@@ -14,6 +14,7 @@
 /.claude/
 /.cursor/
 /.workbuddy/
+/.mirasim/
 /docs/
 /notes/
 /private/
@@ -154,6 +155,9 @@ tests/live/issues11/
 tests/live/issues12/
 tests/live/issues13/
 tests/live/issues24/
+tests/live/issues28/
+tests/live/issues29/
 tests/live/namespace_links.py
 tests/performance/facade_cache.py
+tests/performance/job_completion.py
 tests/performance/schema_catalog.py

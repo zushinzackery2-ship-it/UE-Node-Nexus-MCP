@@ -9,7 +9,7 @@ import subprocess
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
     host = root / "build/validation"
-    engine = Path(os.environ.get("UE_NEXUS_ENGINE_DIR", "D:/Program Files/Epic Games/UE_5.5"))
+    engine = Path(os.environ.get("UE_NEXUS_ENGINE_DIR", "D:/Program Files/Epic Games/UE_5.8"))
     report = host / "Reports/Issues4Final"
     command = [
         str(engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"), str(host / "NexusValidation.uproject"),

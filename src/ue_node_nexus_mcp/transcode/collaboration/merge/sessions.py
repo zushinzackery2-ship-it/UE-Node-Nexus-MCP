@@ -11,6 +11,7 @@ from ..workspace.files import capture_files, discover, hashes
 from .findings import Findings
 from .resolutions import resolve_tree
 from .trees import merge_trees
+from ..jobs.state import timed
 
 
 class Sessions:
@@ -70,6 +71,7 @@ class Sessions:
                            ("files", session["original"]["index"], "index", session["original_files"])])
         return stages
 
+    @timed("merge")
     def evaluate(self, session: dict) -> dict:
         candidates, conflicts, all_conflicts = dict(), [], []
         self._documents = dict()

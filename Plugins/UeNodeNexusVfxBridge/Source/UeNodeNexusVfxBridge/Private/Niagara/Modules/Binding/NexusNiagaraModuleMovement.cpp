@@ -5,6 +5,7 @@
 #include "NiagaraNodeOutput.h"
 #include "ViewModels/Stack/NiagaraStackEntry.h"
 #include "ViewModels/Stack/NiagaraStackModuleItem.h"
+#include "ViewModels/Stack/NiagaraStackScriptItemGroup.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNexusNiagaraModuleMovement, Log, All);
 
@@ -33,15 +34,18 @@ bool MoveModuleInNativeStack(UNiagaraSystem& System, FNiagaraEmitterHandle& Emit
         return true;
     }
     VfxTranscode::FInputBindingError Failure;
-    UNiagaraStackEntry* Root = Bindings.ResolveRoot(System, Emitter, Failure);
-    if (!Root)
+    const auto Groups = Bindings.ResolveScriptGroups(System, Emitter, Failure);
+    if (Groups.IsEmpty())
     {
         Error = Failure.Message;
         UE_LOG(LogNexusNiagaraModuleMovement, Error, TEXT("event=move_rejected: %s"), *Error);
         return false;
     }
     TArray<UNiagaraStackModuleItem*> Items;
-    Root->GetUnfilteredChildrenOfType(Items, true);
+    for (auto* Group : Groups)
+    {
+        Group->GetUnfilteredChildrenOfType(Items, true);
+    }
     UNiagaraStackModuleItem* SourceItem = nullptr;
     UNiagaraStackModuleItem* TargetItem = nullptr;
     for (UNiagaraStackModuleItem* Item : Items)

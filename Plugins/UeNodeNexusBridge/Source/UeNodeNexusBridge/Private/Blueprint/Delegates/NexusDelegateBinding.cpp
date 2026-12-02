@@ -6,6 +6,7 @@
 #include "K2Node_CallDelegate.h"
 #include "UObject/UnrealType.h"
 #include "Blueprint/Creation/UeNodeNexusBridgeBlueprintNodeCreateFields.h"
+#include "Object/NexusClassResolution.h"
 
 namespace UeNodeNexusBridge
 {
@@ -32,8 +33,7 @@ bool ConfigureDelegateBinding(UK2Node_BaseMCDelegate* Node, UBlueprint* Blueprin
     }
     else
     {
-        OwnerClass = Owner.StartsWith(TEXT("/")) ? LoadObject<UClass>(nullptr, *Owner)
-            : UClass::TryFindTypeSlow<UClass>(Owner);
+        OwnerClass = ResolveClassByNameOrPath(Owner);
     }
     FMulticastDelegateProperty* Property = OwnerClass
         ? FindFProperty<FMulticastDelegateProperty>(OwnerClass, FName(*Name)) : nullptr;

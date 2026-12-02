@@ -51,12 +51,12 @@ static ULandscapeLayerInfoObject* CreateLayerInfoAsset(
         return nullptr;
     }
 
-    LayerInfo->LayerName = Plan.LayerName;
-    LayerInfo->LayerUsageDebugColor = LayerInfo->GenerateLayerUsageDebugColor();
+    LayerInfo->SetLayerName(Plan.LayerName, false);
+    LayerInfo->SetLayerUsageDebugColor(LayerInfo->GenerateLayerUsageDebugColor(), false, EPropertyChangeType::ValueSet);
 #if WITH_EDITORONLY_DATA
     if (Plan.bSetNoWeightBlend)
     {
-        LayerInfo->bNoWeightBlend = Plan.bNoWeightBlend;
+        LayerInfo->SetBlendMethod(Plan.bNoWeightBlend ? ELandscapeTargetLayerBlendMethod::None : ELandscapeTargetLayerBlendMethod::FinalWeightBlending, false);
     }
 #endif
     FAssetRegistryModule::AssetCreated(LayerInfo);
@@ -90,17 +90,17 @@ bool ApplyLandscapeLayerInfoPlan(
     else
     {
         bool bLayerInfoChanged = false;
-        if (LayerInfo->LayerName == NAME_None)
+        if (LayerInfo->GetLayerName() == NAME_None)
         {
             LayerInfo->Modify();
-            LayerInfo->LayerName = Plan.LayerName;
+            LayerInfo->SetLayerName(Plan.LayerName, false);
             bLayerInfoChanged = true;
         }
 #if WITH_EDITORONLY_DATA
-        if (Plan.bSetNoWeightBlend && LayerInfo->bNoWeightBlend != Plan.bNoWeightBlend)
+        if (Plan.bSetNoWeightBlend && (LayerInfo->GetBlendMethod() == ELandscapeTargetLayerBlendMethod::None) != Plan.bNoWeightBlend)
         {
             LayerInfo->Modify();
-            LayerInfo->bNoWeightBlend = Plan.bNoWeightBlend;
+            LayerInfo->SetBlendMethod(Plan.bNoWeightBlend ? ELandscapeTargetLayerBlendMethod::None : ELandscapeTargetLayerBlendMethod::FinalWeightBlending, false);
             bLayerInfoChanged = true;
         }
 #endif

@@ -56,7 +56,13 @@ def function_pins(record, physical=()):
     desired = [dict(item) for item in record.get("params", [])]
     if not record.get("pure", False):
         desired.extend([pin("execute", "in"), pin("then", "out")])
-    desired.extend(dict(item) for item in physical if item.get("name") == "self")
+    # K2 gives every member call a target pin, static functions included; UE only
+    # hides it for a static one. A call written in text has no exported pins to
+    # carry it over, so the signature's own flags decide what the node will have.
+    target = [dict(item) for item in physical if item.get("name") == "self"]
+    if not target and not record.get("static", False):
+        target = [pin("self", "in", "object")]
+    desired.extend(target)
     previous = {(item.get("name"), item.get("dir")): item for item in physical}
     result = []
     for item in desired:

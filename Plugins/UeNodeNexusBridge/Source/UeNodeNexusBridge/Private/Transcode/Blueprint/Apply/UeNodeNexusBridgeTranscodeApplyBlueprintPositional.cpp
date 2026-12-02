@@ -14,23 +14,6 @@
 
 namespace UeNodeNexusBridge::Transcode
 {
-UClass* ResolveClassByNameOrPath(const FString& Text)
-{
-    if (Text.IsEmpty())
-    {
-        return nullptr;
-    }
-    if (Text.StartsWith(TEXT("/")))
-    {
-        if (UClass* Loaded = LoadObject<UClass>(nullptr, *Text))
-        {
-            return Loaded;
-        }
-        return Text.EndsWith(TEXT("_C")) ? nullptr : LoadObject<UClass>(nullptr, *(Text + TEXT("_C")));
-    }
-    return UClass::TryFindTypeSlow<UClass>(Text);
-}
-
 bool ConfigureFromPositional(UBlueprint* Blueprint, UClass* NodeClass, const TArray<FString>& Positional, const TSharedPtr<FJsonObject>& Config, FString& OutError)
 {
     const FString First = Positional.Num() > 0 ? Positional[0] : FString();

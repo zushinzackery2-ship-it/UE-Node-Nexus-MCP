@@ -66,11 +66,32 @@ TArray<TSharedPtr<FJsonValue>> Diagnostics(UNiagaraSystem* System)
     TArray<UNiagaraScript*> Scripts;
     Scripts.Add(System->GetSystemSpawnScript());
     Scripts.Add(System->GetSystemUpdateScript());
+    TMap<const UNiagaraScript*, bool> Participants;
+    Participants.Add(System->GetSystemSpawnScript(), false);
+    Participants.Add(System->GetSystemUpdateScript(), false);
     for (const auto& Handle : System->GetEmitterHandles())
     {
         if (const auto* Data = Handle.GetEmitterData())
         {
             Data->GetScripts(Scripts, false);
+            if (!Handle.GetIsEnabled() || !Data->IsAllowedByScalability())
+            {
+                continue;
+            }
+            // IsValidInternal checks the combined GPU script for GPU emitters,
+            // and the compilable CPU scripts for CPU emitters. Historical errors
+            // in other scripts cannot veto the system's native runnable state.
+            if (Data->SimTarget == ENiagaraSimTarget::GPUComputeSim)
+            {
+                Participants.Add(Data->GetGPUComputeScript(), true);
+                continue;
+            }
+            TArray<UNiagaraScript*> ActiveScripts;
+            Data->GetScripts(ActiveScripts, true);
+            for (const auto* Script : ActiveScripts)
+            {
+                Participants.Add(Script, false);
+            }
         }
     }
     TArray<TSharedPtr<FJsonValue>> Result;
@@ -82,6 +103,13 @@ TArray<TSharedPtr<FJsonValue>> Diagnostics(UNiagaraSystem* System)
         }
         const auto& Executable = Script->GetVMExecutableData();
         auto Row = MakeShared<FJsonObject>();
+        const bool* Gpu = Participants.Find(Script);
+        const bool bPending = Gpu && Script->IsScriptCompilationPending(*Gpu);
+        const bool bSucceeded = Gpu && Script->DidScriptCompilationSucceed(*Gpu);
+        Row->SetBoolField(TEXT("participates"), Gpu != nullptr);
+        Row->SetBoolField(TEXT("script_pending"), bPending);
+        Row->SetBoolField(TEXT("script_succeeded"), bSucceeded);
+        Row->SetBoolField(TEXT("blocking"), Gpu && !bPending && !bSucceeded);
         Row->SetStringField(TEXT("script"), Script->GetPathName());
         Row->SetStringField(TEXT("compile_status"), StaticEnum<ENiagaraScriptCompileStatus>()->GetNameStringByValue(
             static_cast<int64>(Script->GetLastCompileStatus())));

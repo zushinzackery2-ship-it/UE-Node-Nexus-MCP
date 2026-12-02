@@ -61,7 +61,7 @@ bool GatherPropertyReferences(UObject* Target, const FObject& Properties, TSet<U
         FProperty* Property = Target->GetClass()->FindPropertyByName(FName(*Pair.Key));
         if (!EditableProperty(Target->GetClass(), Property))
         {
-            Error = TEXT("property_not_editable: ") + Pair.Key;
+            Error = TEXT("property_not_editable: ") + FString(*Pair.Key);
             return false;
         }
         void* Temporary = FMemory::Malloc(Property->GetSize(), Property->GetMinAlignment());
@@ -75,7 +75,7 @@ bool GatherPropertyReferences(UObject* Target, const FObject& Properties, TSet<U
         const TCHAR* End = Property->ImportText_Direct(*Text, Temporary, Target, PPF_None);
         if (!End || !FString(End).TrimStartAndEnd().IsEmpty())
         {
-            Error = TEXT("invalid_resource_reference: ") + Pair.Key;
+            Error = TEXT("invalid_resource_reference: ") + FString(*Pair.Key);
             return false;
         }
         GatherValue(Property, Temporary, References);

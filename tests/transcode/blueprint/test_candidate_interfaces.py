@@ -50,6 +50,72 @@ def test_cross_asset_candidate_replaces_catalog_and_physical_pins(owner):
     assert lint_document(consumer, "blueprint", None).has_errors
 
 
+LOOK_CYCLE = "/Game/Look/BPC_LookCycle.BPC_LookCycle_C"
+
+
+def look_consumer(function):
+    return document("/Game/BP_Control", "[variables]\nCycle : Object(/Game/Look/BPC_LookCycle.BPC_LookCycle_C)\n"
+                    "[graph EventGraph]\ncycle : VariableGet(Cycle)\n"
+                    f"state : CallFunction({LOOK_CYCLE}.{function})\nbranch : Branch\n"
+                    "cycle.Cycle -> state.self\nstate.State -> branch.Condition\n")
+
+
+@pytest.mark.parametrize("flags", ["{Pure, Public}", "{Public}", ""])
+def test_authored_member_call_takes_its_target_pin_from_the_signature(flags):
+    """A call written in text has no exported pins yet; the signature still implies its target."""
+    provider = document("/Game/Look/BPC_LookCycle", f"[function GetState() -> (State: int) {flags}]\n")
+    consumer = look_consumer("GetState")
+    section = consumer.find_sections("graph")[-1]
+    call = section.decl_map()["state"]
+    with documents([("blueprint", provider), ("blueprint", consumer)]):
+        assert not lint_document(consumer, "blueprint", None).errors()
+        pins = node_pins(call, consumer, section)
+    assert [(p["name"], p["dir"]) for p in pins if p["name"] in ("self", "State")] == [("State", "out"), ("self", "in")]
+    assert ("execute" in [p["name"] for p in pins]) == ("Pure" not in flags)
+
+
+def test_static_candidate_function_has_no_target_pin():
+    provider = document("/Game/Look/BPC_LookCycle", "[function GetState() -> (State: int) {Pure, Static}]\n")
+    consumer = look_consumer("GetState")
+    section = consumer.find_sections("graph")[-1]
+    with documents([("blueprint", provider), ("blueprint", consumer)]):
+        errors = lint_document(consumer, "blueprint", None).errors()
+        assert "self" not in [p["name"] for p in node_pins(section.decl_map()["state"], consumer, section)]
+    assert [e.code for e in errors] == ["unknown_pin"] and "'self'" in errors[0].message
+
+
+def test_exported_target_pin_keeps_its_physical_binding():
+    provider = document("/Game/Look/BPC_LookCycle", "[function GetState() -> (State: int) {Pure}]\n")
+    consumer = look_consumer("GetState")
+    section = consumer.find_sections("graph")[-1]
+    call = section.decl_map()["state"]
+    call.meta["pins"] = [pin("self", "in", "object", guid="target", hidden=False)]
+    with documents([("blueprint", provider)]):
+        targets = [p for p in node_pins(call, consumer, section) if p["name"] == "self"]
+    assert targets == [pin("self", "in", "object", guid="target", hidden=False)]
+
+
+def uncataloged(sink):
+    return [item for item in sink.items if item.code == "uncataloged_function"]
+
+
+def test_project_owner_no_catalog_describes_is_named_instead_of_passing_silently(tmp_path):
+    from ue_node_nexus_mcp.transcode.schema.catalog import publish
+    from ue_node_nexus_mcp.transcode.schema.lock import SchemaLock
+
+    consumer = look_consumer("GetState")
+    report = lint_document(consumer, "blueprint", None)
+    assert not report.errors()
+    assert [item.severity for item in uncataloged(report)] == ["warning"]
+    assert LOOK_CYCLE + ".GetState" in uncataloged(report)[0].message
+    provider = document("/Game/Look/BPC_LookCycle", "[function GetState() -> (State: int) {Pure}]\n")
+    with documents([("blueprint", provider)]):
+        assert not uncataloged(lint_document(consumer, "blueprint", None))
+    publish(tmp_path / "schema", "key", dict(functions={LOOK_CYCLE + ".GetState": dict(
+        params=[dict(name="State", dir="out", type=dict(category="int"))], pure=True)}))
+    assert not uncataloged(lint_document(consumer, "blueprint", SchemaLock(tmp_path / "schema", "key")))
+
+
 def test_matching_physical_pin_binding_is_retained():
     doc = document("/Game/BP_A", "[function Apply() -> (Valid: bool)]\n[graph EventGraph]\ncall : CallFunction(self.Apply)\n")
     section = doc.sections[-1]

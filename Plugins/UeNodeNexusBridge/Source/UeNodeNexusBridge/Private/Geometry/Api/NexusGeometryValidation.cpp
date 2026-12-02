@@ -7,8 +7,8 @@ static bool Keys(const FObject& Object, const TArray<FString>& Allowed, FString&
     if (!Object) return Fail(Error, TEXT("expected JSON object"));
     for (const auto& Pair : Object->Values)
     {
-        if (!Allowed.Contains(Pair.Key)) return Fail(Error, TEXT("unknown geometry field: ") + Pair.Key);
-        if (!Pair.Value || Pair.Value->Type == EJson::Null) return Fail(Error, TEXT("null geometry field: ") + Pair.Key);
+        if (!Allowed.Contains(*Pair.Key)) return Fail(Error, TEXT("unknown geometry field: ") + FString(*Pair.Key));
+        if (!Pair.Value || Pair.Value->Type == EJson::Null) return Fail(Error, TEXT("null geometry field: ") + FString(*Pair.Key));
     }
     return true;
 }

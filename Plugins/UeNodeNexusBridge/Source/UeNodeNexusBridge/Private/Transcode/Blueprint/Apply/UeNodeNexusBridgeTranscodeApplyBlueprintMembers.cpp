@@ -1,5 +1,6 @@
 #include "UeNodeNexusBridgeTranscode.h"
 #include "UeNodeNexusBridgeTranscodeBlueprintApply.h"
+#include "NexusBlueprintVariableDefaults.h"
 #include "Transcode/Blueprint/UeNodeNexusBridgeTranscodeBlueprintShared.h"
 #include "Blueprint/NexusBlueprintPinTypes.h"
 #include "Assets/Creation/NexusBlueprintAssetType.h"
@@ -10,6 +11,7 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Misc/PackageName.h"
 #include "Blueprint/Patch/UeNodeNexusBridgeBlueprintPatchHelpers.h"
+#include "UObject/UnrealType.h"
 
 namespace UeNodeNexusBridge::Transcode
 {
@@ -78,10 +80,28 @@ bool ApplyBlueprintMemberVerb(UBlueprint* Blueprint, const FString& Verb, const 
     }
     FString Error;
     bool bOk = false;
+    bool bVariableTypeChanged = false;
     Blueprint->Modify();
+    const FName DefaultName(*ReadOpString(Op, TEXT("name")));
+    if (bDefault)
+    {
+        const auto* Previous = Context.BlueprintDefaults.FindByPredicate([DefaultName](const FBlueprintDefaultWrite& Item) { return FName(*Item.Name) == DefaultName; });
+        if (Previous && !StageBlueprintDefault(Blueprint, Previous->Name, Previous->Value, Error, Context.bCompile))
+        {
+            Context.Fail(Index, TEXT("member_failed"), Error);
+            return true;
+        }
+    }
     if (bVariable)
     {
-        bOk = ApplyVariableVerb(Blueprint, Verb, Op, Error);
+        if (Verb == TEXT("bp_variable_set") && Op->HasField(TEXT("type")))
+        {
+            const FName Name(*ReadOpString(Op, TEXT("name")));
+            const auto* Previous = Blueprint->NewVariables.FindByPredicate([Name](const FBPVariableDescription& Item) { return Item.VarName == Name; });
+            FEdGraphPinType Type;
+            bVariableTypeChanged = Previous && ReadOpPinType(Op, Type, Error) && Previous->VarType != Type;
+        }
+        bOk = ApplyVariableVerb(Blueprint, Verb, Op, Error, Context.bCompile);
     }
     else if (bComponent)
     {
@@ -105,17 +125,46 @@ bool ApplyBlueprintMemberVerb(UBlueprint* Blueprint, const FString& Verb, const 
     }
     else
     {
-        UObject* Cdo = Blueprint->GeneratedClass ? Blueprint->GeneratedClass->GetDefaultObject() : nullptr;
-        bOk = Cdo != nullptr && ImportPropertyValue(Cdo, ReadOpString(Op, TEXT("name")), ReadOpString(Op, TEXT("value")), Error);
-        if (Cdo == nullptr)
-        {
-            Error = TEXT("Blueprint has no generated class yet; compile it first");
-        }
+        bOk = StageBlueprintDefault(Blueprint, ReadOpString(Op, TEXT("name")), ReadOpString(Op, TEXT("value")), Error, Context.bCompile);
     }
     if (!bOk)
     {
         Context.Fail(Index, TEXT("member_failed"), Error.IsEmpty() ? FString::Printf(TEXT("%s failed"), *Verb) : Error);
         return true;
+    }
+    const FName Name(*ReadOpString(Op, TEXT("name")));
+    if (bVariableTypeChanged || Verb == TEXT("bp_variable_remove"))
+    {
+        Context.BlueprintDefaults.RemoveAll([Name](const FBlueprintDefaultWrite& Write) { return FName(*Write.Name) == Name; });
+    }
+    if (Verb == TEXT("bp_variable_rename"))
+    {
+        const FName Previous(*ReadOpString(Op, TEXT("old")));
+        for (auto& Write : Context.BlueprintDefaults)
+        {
+            if (FName(*Write.Name) == Previous)
+            {
+                Write.Name = ReadOpString(Op, TEXT("new"));
+            }
+        }
+    }
+    if (bDefault || (bVariable && Op->HasField(TEXT("default"))))
+    {
+        auto* Compiled = Blueprint->GeneratedClass ? Blueprint->GeneratedClass->FindPropertyByName(Name) : nullptr;
+        auto* Skeleton = Blueprint->SkeletonGeneratedClass ? Blueprint->SkeletonGeneratedClass->FindPropertyByName(Name) : nullptr;
+        if (Context.bCompile || (Compiled && Skeleton && Compiled->SameType(Skeleton)))
+        {
+            FBlueprintDefaultWrite Write{Index, Name.ToString(), BlueprintDefaultText(Blueprint, Name)};
+            auto* Previous = Context.BlueprintDefaults.FindByPredicate([Name](const FBlueprintDefaultWrite& Item) { return FName(*Item.Name) == Name; });
+            if (Previous)
+            {
+                *Previous = MoveTemp(Write);
+            }
+            else
+            {
+                Context.BlueprintDefaults.Add(MoveTemp(Write));
+            }
+        }
     }
     Context.bChanged = true;
     return true;

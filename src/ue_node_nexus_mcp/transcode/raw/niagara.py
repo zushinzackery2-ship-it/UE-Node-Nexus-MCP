@@ -22,6 +22,7 @@ from ..text.ids import niagara_module_candidate, short_class_name
 from ..text.model import Decl, Document, Prop, Section
 from .common import allocator_for, claim_section_ids, header_from_raw, non_default_params, prop_defaults, prop_types, prop_values, props_section, require_kind, section_allocator
 from ..schema.catalog import reference
+from .identity import physical_key, qualify_ids
 
 STACK_GROUPS = ("EmitterSpawn", "EmitterUpdate", "ParticleSpawn", "ParticleUpdate")
 
@@ -38,7 +39,7 @@ def input_value_text(item: dict[str, Any]) -> str:
     return str(item.get("value", ""))
 
 
-def module_decl(identifier: str, module: dict[str, Any], schema=None) -> Decl:
+def module_decl(identifier: str, module: dict[str, Any], schema=None, owner: str = "") -> Decl:
     args: list[tuple[str | None, str]] = []
     inputs = list(module.get("inputs") or [])
     for item in inputs:
@@ -54,6 +55,7 @@ def module_decl(identifier: str, module: dict[str, Any], schema=None) -> Decl:
         args=args,
         meta={
             "guid": str(module.get("guid", "")),
+            "owner": owner,
             "script": script,
             "inputs": inputs,
             "input_types": {str(item.get("name", "")): str(item.get("type", "")) for item in inputs},
@@ -92,8 +94,9 @@ def renderer_decl(identifier: str, renderer: dict[str, Any], owner: str = "", sc
 
 def _section_guids(emitter: dict[str, Any]) -> list[list[str]]:
     """Guids of every section ``_emitter_sections`` allocates, in allocation order."""
-    sections = [[str(module.get("guid", "")) for module in stack.get("modules") or []] for stack in emitter.get("stacks") or []]
-    renderers = [str(item.get("guid", "")) for item in emitter.get("renderers") or []]
+    owner = str(emitter.get("guid", ""))
+    sections = [[physical_key(str(module.get("guid", "")), owner) for module in stack.get("modules") or []] for stack in emitter.get("stacks") or []]
+    renderers = [physical_key(str(item.get("guid", "")), owner) for item in emitter.get("renderers") or []]
     if renderers:
         sections.append(renderers)
     return sections
@@ -109,14 +112,14 @@ def _emitter_sections(emitter: dict[str, Any], prefix: str, claimed: dict[str, s
         modules = list(stack.get("modules") or [])
         args = f"{prefix}/{group}" if prefix else group
         key = f"stack:{args}"
-        allocator = section_allocator([str(module.get("guid", "")) for module in modules], claimed, used)
+        allocator = section_allocator([physical_key(str(module.get("guid", "")), owner) for module in modules], claimed, used)
         section = Section(name="stack", args=args)
         module_ids: list[str] = []
         for module in modules:
-            guid = str(module.get("guid", ""))
+            guid = physical_key(str(module.get("guid", "")), owner)
             identifier = allocator.allocate(guid, niagara_module_candidate(str(module.get("script", ""))), "module")
             module_ids.append(identifier)
-            section.entries.append(module_decl(identifier, module, schema))
+            section.entries.append(module_decl(identifier, module, schema, owner))
         ids.update(allocator.by_guid)
         used.update(allocator.by_guid.values())
         order[key] = module_ids
@@ -129,10 +132,10 @@ def _emitter_sections(emitter: dict[str, Any], prefix: str, claimed: dict[str, s
         sections.append(section)
     renderers = list(emitter.get("renderers") or [])
     if renderers:
-        allocator = section_allocator([str(item.get("guid", "")) for item in renderers], claimed, used)
+        allocator = section_allocator([physical_key(str(item.get("guid", "")), owner) for item in renderers], claimed, used)
         section = Section(name="renderers", args=prefix)
         for renderer in renderers:
-            identifier = allocator.allocate(str(renderer.get("guid", "")), renderer_type_name(renderer), "renderer")
+            identifier = allocator.allocate(physical_key(str(renderer.get("guid", "")), owner), renderer_type_name(renderer), "renderer")
             section.entries.append(renderer_decl(identifier, renderer, owner, schema))
         ids.update(allocator.by_guid)
         used.update(allocator.by_guid.values())
@@ -158,12 +161,7 @@ def niagara_document(
         document.sections.append(user)
 
     emitters = list(niagara.get("emitters") or [])
-    known_ids = dict(allocator_for(raw, previous_ids).by_guid)
-    for emitter in emitters:
-        for renderer in emitter.get("renderers") or []:
-            guid, legacy = str(renderer.get("guid", "")), str(renderer.get("legacy_guid", ""))
-            if guid not in known_ids and legacy in known_ids:
-                known_ids[guid] = known_ids[legacy]
+    known_ids = qualify_ids(raw, allocator_for(raw, previous_ids).by_guid)
     claimed, used = claim_section_ids([guids for emitter in emitters for guids in _section_guids(emitter)], known_ids)
     ids: dict[str, str] = {}
     order: dict[str, list[str]] = {}

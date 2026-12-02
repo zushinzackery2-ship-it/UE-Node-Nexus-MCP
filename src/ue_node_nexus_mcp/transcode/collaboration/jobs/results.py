@@ -3,8 +3,8 @@
 
 def reconcile_result(store, identifier, result):
     job = store.record("sync_job", identifier)
-    records = [row for row in store.records("apply") if row.get("job_id") == identifier]
-    committed = [row for row in records if row["phase"] == "completed"]
+    records = store.records("apply", job_id=identifier, summary=True)
+    committed = [store.record("apply", row["id"]) for row in records if row["phase"] == "completed"]
     pending = [row for row in records if row["phase"] in ("applying", "ue_committed", "recovery_required", "result_rejected")]
     if not records and job["operation"] not in ("push", "continue", "recover"):
         return result

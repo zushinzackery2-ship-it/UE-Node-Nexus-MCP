@@ -107,7 +107,7 @@ void Install(bool bManaged)
         Dialogs::Wrap();
         SlateDialogs::Install();
     });
-    P.EngineInit = FCoreDelegates::OnPostEngineInit.AddLambda([]()
+    P.EngineInit = FCoreDelegates::GetOnPostEngineInit().AddLambda([]()
     {
         Dialogs::Wrap();
         SlateDialogs::Install();
@@ -125,7 +125,7 @@ void Uninstall()
 {
     FProgress& P = Progress();
     FModuleManager::Get().OnModulesChanged().Remove(P.Modules);
-    FCoreDelegates::OnPostEngineInit.Remove(P.EngineInit);
+    FCoreDelegates::GetOnPostEngineInit().Remove(P.EngineInit);
     FCoreDelegates::OnFEngineLoopInitComplete.Remove(P.LoopInit);
     Dialogs::Uninstall();
     SlateDialogs::Uninstall();

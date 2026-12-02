@@ -161,7 +161,7 @@ bool FNexusNiagaraRapidIterationDefaults::RunTest(const FString& Parameters)
         {
             TestEqual(TEXT("native stack ignores stale rapid storage for a linked default"),
                 Input->GetValueMode(), UNiagaraStackFunctionInput::EValueMode::Linked);
-            Native = Input->GetLinkedValueHandle().GetParameterHandleString().ToString();
+            Native = Input->GetLinkedParameterValue().GetName().ToString();
             TestEqual(TEXT("native particle attribute"), Native, FString(Case.Link));
             TestFalse(TEXT("default particle binding needs no reset"), Input->CanReset());
         }
