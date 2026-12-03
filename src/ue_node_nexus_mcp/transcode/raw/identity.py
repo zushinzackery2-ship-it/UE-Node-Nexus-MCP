@@ -9,7 +9,7 @@ def physical_key(physical: str, owner: str = "") -> str:
 
 def scope_owner(raw: dict, scope: str) -> str:
     section, _, args = scope.partition(":")
-    if section not in ("stack", "renderers"):
+    if section not in ("stack", "renderers", "stages"):
         return ""
     emitters = raw.get("niagara", {}).get("emitters", [])
     if raw.get("kind") == "niagara_emitter":
@@ -41,7 +41,7 @@ def qualify_ids(raw: dict, ids: dict) -> dict:
         owner = str(emitter.get("guid", ""))
         modules = [module for stack in emitter.get("stacks", []) for module in stack.get("modules", [])]
         rows.extend((owner, str(item.get("guid", "")), str(item.get("legacy_guid", "")))
-                    for item in [*modules, *emitter.get("renderers", [])])
+                    for item in [*modules, *emitter.get("renderers", []), *emitter.get("stages", [])])
     counts = Counter(physical for _, guid, legacy in rows for physical in {guid, legacy} if physical)
     owned = {guid for owner, guid, _ in rows if owner}
     result = dict(ids)

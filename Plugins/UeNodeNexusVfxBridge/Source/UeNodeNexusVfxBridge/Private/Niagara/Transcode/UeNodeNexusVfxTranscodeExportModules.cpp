@@ -147,6 +147,14 @@ static TArray<TSharedPtr<FJsonValue>> ModuleInputs(FNiagaraEmitterHandle* Handle
                     Json->SetStringField(TEXT("converted"), Converted);
                     Json->SetStringField(TEXT("conversion_script"), Conversion->FunctionScript->GetPathName());
                 }
+                else if (Conversion && Conversion->FunctionScript && Conversion->FunctionScript->Usage == ENiagaraScriptUsage::DynamicInput
+                    && Conversion->FunctionScript->IsAsset())
+                {
+                    auto Dynamic = MakeShared<FJsonObject>();
+                    Dynamic->SetStringField(TEXT("script"), Conversion->FunctionScript->GetPathName());
+                    Dynamic->SetArrayField(TEXT("inputs"), ModuleInputs(Handle, Output, Conversion, Error));
+                    Json->SetObjectField(TEXT("dynamic_input"), Dynamic);
+                }
             }
         }
         if (Linked.IsEmpty())

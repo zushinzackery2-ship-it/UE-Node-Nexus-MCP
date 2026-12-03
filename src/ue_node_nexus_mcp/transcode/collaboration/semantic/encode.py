@@ -13,14 +13,16 @@ from .contracts import same_contract
 from .blueprint import declaration_default, positional_values, signature, signature_contracts
 from ...blueprint.input_values import input_metadata
 from .identity import Identities
-from .niagara import KINDS as NIAGARA_KINDS, value_type as niagara_value_type
+from ...niagara_values import KINDS as NIAGARA_KINDS, value_type as niagara_value_type
 from .links import encode_links
 from ...text.semantic import field_values, value
 from ...material.custom_inputs import normalize_args
 from ...material import pins as material_pins
+from ...niagara_stages import stage_class
+from ...niagara_dynamic import normalize_inputs
 
 # Sections whose declarations carry a property block instead of named arguments.
-PROPERTY_SECTIONS = ("components", "actors", "instances", "renderers")
+PROPERTY_SECTIONS = ("components", "actors", "instances", "renderers", "stages")
 
 
 @dataclass
@@ -192,8 +194,10 @@ def encode_section(section, scope: str, context: Encoding) -> dict:
         if "Pure" in parsed.flags and links.get("out:@entry:then") == default_edge:
             links.pop("out:@entry:then")
     item = dict(name=section.name, args=args, props=props, entities=entities, links=links, bare=bare)
-    if section.name == "stack":
+    if section.name in ("stack", "stages"):
         item["order"] = list(entities)
+        if section.name == "stages":
+            item["order"].sort(key=lambda key: entities[key]["type"] == "EventHandler")
     return item
 
 
@@ -204,11 +208,15 @@ def entity_state(decl, section: str, metadata: dict, old: dict, context: Encodin
     if context.kind in NIAGARA_KINDS and section == "stack":
         types = dict((name, niagara_value_type(contract)) for name, contract in types.items())
     class_name = node_identity(decl.type_name, context.schema) if family == "k2node" else decl.type_name
+    if context.kind in NIAGARA_KINDS and section == "stages":
+        class_name = stage_class(class_name)
     # A declaration's named arguments and property block are different
     # namespaces. Defaults belong to the one used by its adapter.
     prop_style = section in PROPERTY_SECTIONS
     # Host spellings of one call are one state; the bridge picks the host.
     keyed = _strip_linked_defaults(decl.keyed(), linked_pins)
+    if context.kind in NIAGARA_KINDS and section == "stack":
+        keyed = normalize_inputs(keyed, metadata)
     entity = dict(alias=decl.id, type=class_name,
                   positional=[value(text) for text in positional_values(decl, family, metadata, context.schema)],
                   args=field_values(normalize_args(decl, keyed) if context.kind in ("material", "material_function") else keyed,

@@ -14,6 +14,7 @@ def niagara_modules_list(
     usage: str | None = None,
     format: Literal["compact", "full", "indexed", "tiny"] = "indexed",
     include_script_paths: bool = False,
+    usage_id: str | None = None,
 ) -> dict[str, Any]:
     """List module stack nodes; indexed omits script paths unless requested."""
     require_non_empty_string(asset_path, "asset_path")
@@ -23,6 +24,7 @@ def niagara_modules_list(
             "asset_path": asset_path,
             "emitter_index": emitter_index,
             "usage": usage,
+            "usage_id": usage_id,
             "format": format,
             "include_script_paths": include_script_paths,
         },
@@ -39,6 +41,7 @@ def niagara_module_add(
     suggested_name: str | None = None,
     dry_run: bool = True,
     save: bool = False,
+    usage_id: str | None = None,
 ) -> dict[str, Any]:
     """Add an existing Niagara module script to an emitter stack."""
     require_non_empty_string(asset_path, "asset_path")
@@ -50,6 +53,7 @@ def niagara_module_add(
             "module_script_path": module_script_path,
             "emitter_index": emitter_index,
             "usage": usage,
+            "usage_id": usage_id,
             "target_index": target_index,
             "suggested_name": suggested_name,
             "dry_run": dry_run,
@@ -66,6 +70,7 @@ def niagara_module_remove(
     module_index: int,
     dry_run: bool = True,
     save: bool = False,
+    usage_id: str | None = None,
 ) -> dict[str, Any]:
     """Remove one Niagara module stack node from an emitter stack."""
     require_non_empty_string(asset_path, "asset_path")
@@ -75,6 +80,7 @@ def niagara_module_remove(
             "asset_path": asset_path,
             "emitter_index": emitter_index,
             "usage": usage,
+            "usage_id": usage_id,
             "module_index": module_index,
             "dry_run": dry_run,
             "save": save,
@@ -91,6 +97,7 @@ def niagara_module_set_enabled(
     enabled: bool,
     dry_run: bool = True,
     save: bool = False,
+    usage_id: str | None = None,
 ) -> dict[str, Any]:
     """Enable or disable one Niagara module stack node."""
     require_non_empty_string(asset_path, "asset_path")
@@ -100,6 +107,7 @@ def niagara_module_set_enabled(
             "asset_path": asset_path,
             "emitter_index": emitter_index,
             "usage": usage,
+            "usage_id": usage_id,
             "module_index": module_index,
             "enabled": enabled,
             "dry_run": dry_run,
@@ -114,6 +122,7 @@ def niagara_module_inputs_get(
     emitter_index: int,
     usage: str,
     module_index: int,
+    usage_id: str | None = None,
 ) -> dict[str, Any]:
     """Read editable Niagara module input names, types, defaults, and overrides."""
     require_non_empty_string(asset_path, "asset_path")
@@ -123,6 +132,7 @@ def niagara_module_inputs_get(
             "asset_path": asset_path,
             "emitter_index": emitter_index,
             "usage": usage,
+            "usage_id": usage_id,
             "module_index": module_index,
         },
     )
@@ -137,6 +147,7 @@ def niagara_module_inputs_set(
     params: list[dict[str, Any]],
     dry_run: bool = True,
     save: bool = False,
+    usage_id: str | None = None,
 ) -> dict[str, Any]:
     """Set Niagara module input override default values by input name."""
     require_non_empty_string(asset_path, "asset_path")
@@ -147,6 +158,7 @@ def niagara_module_inputs_set(
             "asset_path": asset_path,
             "emitter_index": emitter_index,
             "usage": usage,
+            "usage_id": usage_id,
             "module_index": module_index,
             "params": params,
             "dry_run": dry_run,

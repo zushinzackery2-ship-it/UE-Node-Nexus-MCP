@@ -30,7 +30,9 @@ FNiagaraEmitterHandle* ResolveEmitter(
     const FString& RequestId);
 
 UNiagaraGraph* ResolveEmitterGraph(FNiagaraEmitterHandle* Handle);
-UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const FString& UsageText);
+UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const FString& UsageText, const FGuid& UsageId = FGuid());
+bool ReadUsageId(const TSharedPtr<FJsonObject>& Payload, FGuid& Id);
+UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const TSharedPtr<FJsonObject>& Payload);
 
 UNiagaraNodeFunctionCall* ResolveModule(
     FNiagaraEmitterHandle* Handle,

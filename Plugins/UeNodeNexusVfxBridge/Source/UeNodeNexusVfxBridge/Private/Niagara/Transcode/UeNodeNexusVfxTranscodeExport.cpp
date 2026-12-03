@@ -1,4 +1,5 @@
 #include "UeNodeNexusVfxTranscode.h"
+#include "Niagara/Stages/NexusNiagaraStages.h"
 
 #include "EdGraphUtilities.h"
 #include "NiagaraEmitter.h"
@@ -80,10 +81,11 @@ static bool AppendStacks(FNiagaraEmitterHandle* Handle, TArray<TSharedPtr<FJsonV
         NiagaraModuleStack::GetOrderedModules(Output, Modules);
         const ENiagaraScriptUsage Usage = Output->GetUsage();
         ENiagaraScriptUsage Known;
-        if (UsageFromGroup(GroupFromUsage(Usage), Known))
+        if (UsageFromGroup(GroupFromUsage(Usage), Known) || Usage == ENiagaraScriptUsage::ParticleEventScript
+            || Usage == ENiagaraScriptUsage::ParticleSimulationStageScript)
         {
             TSharedPtr<FJsonObject> Stack = MakeShared<FJsonObject>();
-            Stack->SetStringField(TEXT("group"), GroupFromUsage(Usage));
+            Stack->SetStringField(TEXT("group"), NiagaraStackGroup(*Output));
             TArray<TSharedPtr<FJsonValue>> Rows;
             for (UNiagaraNodeFunctionCall* Module : Modules)
             {
@@ -137,6 +139,7 @@ TSharedPtr<FJsonObject> EmitterJson(FNiagaraEmitterHandle* Handle, UNiagaraEmitt
     TArray<TSharedPtr<FJsonValue>> Opaque;
     if (Handle != nullptr)
     {
+        Json->SetArrayField(TEXT("stages"), ExportNiagaraStages(*Handle));
         FString Error;
         if (!AppendStacks(Handle, Stacks, Opaque, Error))
         {

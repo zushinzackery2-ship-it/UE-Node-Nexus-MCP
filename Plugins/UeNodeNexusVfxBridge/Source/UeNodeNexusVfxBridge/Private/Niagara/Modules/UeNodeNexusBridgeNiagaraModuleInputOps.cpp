@@ -162,7 +162,7 @@ TSharedPtr<FJsonObject> HandleNiagaraModuleInputsGet(const FString& Operation, c
     }
 
     TArray<FModuleInputRecord> Inputs;
-    GatherModuleInputs(Emitter, NiagaraModuleStack::ResolveOutputNode(Emitter, Payload->GetStringField(TEXT("usage"))), Module, Inputs);
+    GatherModuleInputs(Emitter, NiagaraModuleStack::ResolveOutputNode(Emitter, Payload), Module, Inputs);
 
     TArray<TSharedPtr<FJsonValue>> Items;
     for (const FModuleInputRecord& Input : Inputs)
@@ -205,7 +205,7 @@ TSharedPtr<FJsonObject> HandleNiagaraModuleInputsSet(const FString& Operation, c
     Payload->TryGetBoolField(TEXT("save"), bSave);
 
     TArray<FModuleInputRecord> Inputs;
-    GatherModuleInputs(Emitter, NiagaraModuleStack::ResolveOutputNode(Emitter, Payload->GetStringField(TEXT("usage"))), Module, Inputs);
+    GatherModuleInputs(Emitter, NiagaraModuleStack::ResolveOutputNode(Emitter, Payload), Module, Inputs);
     TArray<TSharedPtr<FJsonValue>> Items;
     bool bChanged = false;
     VfxTranscode::FInputBindingContext Bindings;

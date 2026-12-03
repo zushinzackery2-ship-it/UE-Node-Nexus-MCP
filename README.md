@@ -49,7 +49,7 @@ Unreal Editor (UeNodeNexusGuard + UeNodeNexusBridge + UeNodeNexusVfxBridge)
 | **统一 Schema 目录** | 基于当前 UE、插件与工程反射生成的参数与函数目录，校验器与模型共用同一份定义 |
 | **共享编辑器管理** | 跨工作区复用同一 `.uproject` 的编辑器实例，提供启动仲裁、阻塞对话框观测、租约回收与安全退出保护 |
 | **资产与关卡操作** | 资产索引、依赖与引用查询、创建/复制/移动/删除与 redirector 修复；Actor、组件、材质槽、Landscape、视口相机与截图 |
-| **VFX 支持** | Niagara 发射器、模块栈、渲染器与用户参数编辑，Cascade 系统摘要（由可选插件提供） |
+| **VFX 支持** | Niagara 发射器、模块栈、Simulation Stage / Event Handler、DynamicInput 表达式、渲染器与用户参数编辑，Cascade 系统摘要（由可选插件提供） |
 | **编译与诊断** | Blueprint / AnimBlueprint / 材质编译诊断、PIE / 脚本 / RHI 结构化错误采集、主视口像素与 GPU 探针及独立隔离验证 |
 
 ---
@@ -199,7 +199,7 @@ UE-Node-Nexus-MCP/
 | **场景范围** | 覆盖当前世界已加载对象（含隐藏子关卡）；Level Instance / Packed Level Actor、Foliage / PCG 需专用扩展 |
 | **构造脚本** | Construction Script 生成的组件与实例数组按只读边界导出，常规可编辑组件覆盖正常应用 |
 | **Blueprint** | `ParentClass` 仅在新建时指定；继承组件属性、宏、委托与接口存在只读边界 |
-| **Niagara** | Emitter 资产、动态/链接输入与 Event / Stage 栈按只读保留；模块重排序待支持 |
+| **Niagara** | 支持发射器、模块栈、Simulation Stage / Event Handler 与基于脚本资产的 `@dynamic` 表达式；独立 Emitter 资产、Scratch Pad 与自定义 HLSL 按只读保留 |
 | **不透明节点** | `@opaque` 节点支持保留、移动、删除与连线，内部专有数据保持原样 |
 | **批次粒度** | 每个资产使用独立编辑器事务；多资产批量提交按返回诊断与状态逐项确认 |
 | **版本库范围** | 支持同机多 MCP 进程共享本地版本库；远程推送与 Git CLI 互操作另行规划 |

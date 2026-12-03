@@ -51,23 +51,23 @@ static TSharedPtr<FJsonObject> BuildModulesIndexedData(UNiagaraSystem* System, c
         {
             const FString ScriptPath = Row[4]->AsString();
             Rows.Add(FString::Printf(
-                TEXT("%d:%d:%d:%d:%d:%d"),
+                TEXT("%d:%d:%d:%d:%d:%d:%s"),
                 EmitterIndex,
                 UsageIndex,
                 ModuleIndex,
                 FunctionIndex,
                 DictIndex(ScriptDict, Scripts, ScriptPath),
-                bEnabled ? 1 : 0));
+                bEnabled ? 1 : 0, *Row[6]->AsString()));
         }
         else
         {
             Rows.Add(FString::Printf(
-                TEXT("%d:%d:%d:%d:%d"),
+                TEXT("%d:%d:%d:%d:%d:%s"),
                 EmitterIndex,
                 UsageIndex,
                 ModuleIndex,
                 FunctionIndex,
-                bEnabled ? 1 : 0));
+                bEnabled ? 1 : 0, *Row[6]->AsString()));
         }
     }
 
@@ -82,6 +82,9 @@ static TSharedPtr<FJsonObject> BuildModulesIndexedData(UNiagaraSystem* System, c
 
     TSharedPtr<FJsonObject> Data = MakeShared<FJsonObject>();
     Data->SetStringField(TEXT("format"), TEXT("niagara_modules_indexed"));
+    Data->SetStringField(TEXT("row_fields"), bIncludeScriptPaths
+        ? TEXT("emitter:usage:module:function:script:enabled:usage_id")
+        : TEXT("emitter:usage:module:function:enabled:usage_id"));
     Data->SetNumberField(TEXT("count"), Rows.Num());
     Data->SetNumberField(TEXT("usage_count"), Usages.Num());
     Data->SetNumberField(TEXT("function_count"), Functions.Num());
@@ -111,7 +114,7 @@ static TSharedPtr<FJsonObject> BuildModulesTinyData(UNiagaraSystem* System, cons
         const int32 ModuleIndex = static_cast<int32>(Row[2]->AsNumber());
         const FString FunctionName = Row[3]->AsString();
         const bool bEnabled = Row[5]->AsBool();
-        const FString Key = FString::Printf(TEXT("E%d %s"), EmitterIndex, *Usage);
+        const FString Key = FString::Printf(TEXT("E%d %s %s"), EmitterIndex, *Usage, *Row[6]->AsString());
         if (!Groups.Contains(Key))
         {
             GroupOrder.Add(Key);
@@ -162,6 +165,11 @@ TSharedPtr<FJsonObject> HandleNiagaraModulesList(const FString& Operation, const
 
     TArray<TSharedPtr<FJsonValue>> Items;
     TArray<TSharedPtr<FJsonValue>> CompactItems;
+    FGuid UsageId;
+    if (!NiagaraModuleStack::ReadUsageId(Payload, UsageId))
+    {
+        return MakeOperationError(Operation, RequestId, TEXT("invalid_usage_id"), TEXT("usage_id must be a valid nonzero GUID"));
+    }
     for (int32 EmitterIndex = 0; EmitterIndex < System->GetEmitterHandles().Num(); ++EmitterIndex)
     {
         if (EmitterFilter != INDEX_NONE && EmitterIndex != EmitterFilter)
@@ -176,6 +184,11 @@ TSharedPtr<FJsonObject> HandleNiagaraModulesList(const FString& Operation, const
         }
         for (UNiagaraNodeOutput* Output : Outputs)
         {
+            if (Payload->HasField(TEXT("usage_id")) && !Payload->HasTypedField<EJson::Null>(TEXT("usage_id"))
+                && Output->GetUsageId() != UsageId)
+            {
+                continue;
+            }
             if (!UsageFilter.IsEmpty() && !NiagaraModuleStack::UsageToString(Output->GetUsage()).Equals(UsageFilter, ESearchCase::IgnoreCase))
             {
                 continue;
@@ -212,7 +225,7 @@ TSharedPtr<FJsonObject> HandleNiagaraModulesList(const FString& Operation, const
     Data->SetStringField(TEXT("format"), bCompact ? TEXT("niagara_modules_compact") : TEXT("full"));
     if (bCompact)
     {
-        SetColumns(Data, { TEXT("emitter_index"), TEXT("usage"), TEXT("module_index"), TEXT("function_name"), TEXT("script_path"), TEXT("enabled") });
+        SetColumns(Data, { TEXT("emitter_index"), TEXT("usage"), TEXT("module_index"), TEXT("function_name"), TEXT("script_path"), TEXT("enabled"), TEXT("usage_id") });
     }
     Data->SetArrayField(TEXT("items"), Items);
     Data->SetNumberField(TEXT("count"), Items.Num());

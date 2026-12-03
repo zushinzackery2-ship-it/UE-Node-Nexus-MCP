@@ -58,6 +58,10 @@ struct FInputBindingContext;
 void ApplyNiagaraVerb(UNiagaraSystem* System, const TSharedPtr<FJsonObject>& Op, int32 Index,
     Transcode::FApplyContext& Context, FInputBindingContext& Bindings);
 // Member helpers shared by the verb applier.
+bool Reenter(const TCHAR* Operation, TSharedPtr<FJsonObject> (*Handler)(const FString&, const FString&, const TSharedPtr<FJsonObject>&),
+    const TSharedPtr<FJsonObject>& Payload, int32 Index, Transcode::FApplyContext& Context, TSharedPtr<FJsonObject>& OutData);
+void ApplyNiagaraRenderer(UNiagaraSystem* System, int32 Emitter, const TSharedPtr<FJsonObject>& Op,
+    int32 Index, Transcode::FApplyContext& Context);
 bool ApplyUserParam(UNiagaraSystem* System, const FString& Verb, const TSharedPtr<FJsonObject>& Op, FString& OutError);
 bool ApplyEmitterProp(UNiagaraSystem* System, int32 Emitter, const FString& Name, const FString& Value, FString& OutError);
 UNiagaraRendererProperties* FindRenderer(UNiagaraSystem* System, int32 Emitter, const FString& Guid);

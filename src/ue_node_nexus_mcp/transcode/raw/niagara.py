@@ -23,6 +23,8 @@ from ..text.model import Decl, Document, Prop, Section
 from .common import allocator_for, claim_section_ids, header_from_raw, non_default_params, prop_defaults, prop_types, prop_values, props_section, require_kind, section_allocator
 from ..schema.catalog import reference
 from .identity import physical_key, qualify_ids
+from ..niagara_stages import stage_decl
+from ..niagara_dynamic import raw_dynamic
 
 STACK_GROUPS = ("EmitterSpawn", "EmitterUpdate", "ParticleSpawn", "ParticleUpdate")
 
@@ -34,6 +36,8 @@ def input_value_text(item: dict[str, Any]) -> str:
     linked = item.get("linked")
     if linked:
         return f"@link({linked})"
+    if item.get("dynamic_input"):
+        return raw_dynamic(item["dynamic_input"], input_value_text)
     if item.get("dynamic"):
         return "@dynamic"
     return str(item.get("value", ""))
@@ -96,6 +100,8 @@ def _section_guids(emitter: dict[str, Any]) -> list[list[str]]:
     """Guids of every section ``_emitter_sections`` allocates, in allocation order."""
     owner = str(emitter.get("guid", ""))
     sections = [[physical_key(str(module.get("guid", "")), owner) for module in stack.get("modules") or []] for stack in emitter.get("stacks") or []]
+    if emitter.get("stages"):
+        sections.insert(0, [physical_key(stage["guid"], owner) for stage in emitter["stages"]])
     renderers = [physical_key(str(item.get("guid", "")), owner) for item in emitter.get("renderers") or []]
     if renderers:
         sections.append(renderers)
@@ -107,8 +113,21 @@ def _emitter_sections(emitter: dict[str, Any], prefix: str, claimed: dict[str, s
     ids: dict[str, str] = {}
     order: dict[str, list[str]] = {}
     owner = str(emitter.get("guid", ""))
+    stage_aliases = {}
+    stages = emitter.get("stages") or []
+    if stages:
+        allocator = section_allocator([physical_key(stage["guid"], owner) for stage in stages], claimed, used)
+        section = Section(name="stages", args=prefix)
+        for stage in stages:
+            identifier = allocator.allocate(physical_key(stage["guid"], owner), stage.get("name") or stage["kind"], "stage")
+            stage_aliases[stage["kind"] + ":" + stage["guid"]] = stage["kind"] + ":" + identifier
+            section.entries.append(stage_decl(identifier, stage, owner))
+        ids.update(allocator.by_guid)
+        used.update(allocator.by_guid.values())
+        order["stages:" + prefix] = [decl.id for decl in section.decls()]
+        sections.append(section)
     for stack in emitter.get("stacks") or []:
-        group = str(stack.get("group", ""))
+        group = stage_aliases.get(str(stack.get("group", "")), str(stack.get("group", "")))
         modules = list(stack.get("modules") or [])
         args = f"{prefix}/{group}" if prefix else group
         key = f"stack:{args}"
@@ -123,7 +142,7 @@ def _emitter_sections(emitter: dict[str, Any], prefix: str, claimed: dict[str, s
         ids.update(allocator.by_guid)
         used.update(allocator.by_guid.values())
         order[key] = module_ids
-        if modules or group in STACK_GROUPS:
+        if modules or group in STACK_GROUPS or group in stage_aliases.values():
             sections.append(section)
     for opaque in emitter.get("opaque_stacks") or []:
         group = str(opaque.get("group", ""))

@@ -30,8 +30,8 @@ ALLOWED_SECTIONS = {
     "asset": {"asset"},
     "stub": {"tags"},
     "blueprint": {"asset", "variables", "components", "defaults", "dispatchers", "interfaces", "graph", "function", "macro"},
-    "niagara_system": {"asset", "user", "emitter", "stack", "renderers"},
-    "niagara_emitter": {"asset", "user", "stack", "renderers"},
+    "niagara_system": {"asset", "user", "emitter", "stack", "stages", "renderers"},
+    "niagara_emitter": {"asset", "user", "stack", "stages", "renderers"},
 }
 GRAPH_SECTIONS = {"graph", "function", "macro"}
 BARE_SECTIONS = {"dispatchers", "interfaces"}

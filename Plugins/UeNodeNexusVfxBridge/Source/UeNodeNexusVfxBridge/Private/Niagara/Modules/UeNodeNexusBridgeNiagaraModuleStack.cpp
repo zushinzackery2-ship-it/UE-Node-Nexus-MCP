@@ -112,7 +112,28 @@ void GetOrderedModules(UNiagaraNodeOutput* Output, TArray<UNiagaraNodeFunctionCa
     }
 }
 
-UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const FString& UsageText)
+bool ReadUsageId(const TSharedPtr<FJsonObject>& Payload, FGuid& Id)
+{
+    Id.Invalidate();
+    FString Text;
+    if (Payload->HasField(TEXT("usage_id")) && !Payload->HasTypedField<EJson::Null>(TEXT("usage_id")))
+    {
+        return Payload->TryGetStringField(TEXT("usage_id"), Text) && FGuid::Parse(Text, Id);
+    }
+    return true;
+}
+
+UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const TSharedPtr<FJsonObject>& Payload)
+{
+    FGuid Id;
+    FString Usage = TEXT("ParticleUpdateScript");
+    Payload->TryGetStringField(TEXT("usage"), Usage);
+    auto* Output = ReadUsageId(Payload, Id) ? ResolveOutputNode(Handle, Usage, Id) : nullptr;
+    const bool bExplicitId = Payload->HasField(TEXT("usage_id")) && !Payload->HasTypedField<EJson::Null>(TEXT("usage_id"));
+    return Output && (!bExplicitId || Output->GetUsageId() == Id) ? Output : nullptr;
+}
+
+UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const FString& UsageText, const FGuid& UsageId)
 {
     ENiagaraScriptUsage Usage = ENiagaraScriptUsage::ParticleUpdateScript;
     if (!StringToUsage(UsageText, Usage))
@@ -127,14 +148,19 @@ UNiagaraNodeOutput* ResolveOutputNode(FNiagaraEmitterHandle* Handle, const FStri
 
     TArray<UNiagaraNodeOutput*> Outputs;
     Graph->GetNodesOfClass(Outputs);
+    UNiagaraNodeOutput* Found = nullptr;
     for (UNiagaraNodeOutput* Output : Outputs)
     {
-        if (Output && Output->GetUsage() == Usage)
+        if (Output && Output->GetUsage() == Usage && (!UsageId.IsValid() || Output->GetUsageId() == UsageId))
         {
-            return Output;
+            if (Found)
+            {
+                return nullptr;
+            }
+            Found = Output;
         }
     }
-    return nullptr;
+    return Found;
 }
 
 UNiagaraNodeFunctionCall* ResolveModule(FNiagaraEmitterHandle* Handle, const TSharedPtr<FJsonObject>& Payload, TSharedPtr<FJsonObject>& OutError, const FString& Operation, const FString& RequestId)
@@ -147,7 +173,7 @@ UNiagaraNodeFunctionCall* ResolveModule(FNiagaraEmitterHandle* Handle, const TSh
         OutError->SetObjectField(TEXT("error"), UeNodeNexusBridge::MakeError(TEXT("invalid_request"), TEXT("usage and module_index are required")));
         return nullptr;
     }
-    UNiagaraNodeOutput* Output = ResolveOutputNode(Handle, UsageText);
+    UNiagaraNodeOutput* Output = ResolveOutputNode(Handle, Payload);
     TArray<UNiagaraNodeFunctionCall*> Modules;
     GetOrderedModules(Output, Modules);
     if (!Modules.IsValidIndex(ModuleIndex))
@@ -164,6 +190,7 @@ TSharedPtr<FJsonObject> ModuleToJson(int32 EmitterIndex, UNiagaraNodeOutput* Out
     TSharedPtr<FJsonObject> Json = MakeShared<FJsonObject>();
     Json->SetNumberField(TEXT("emitter_index"), EmitterIndex);
     Json->SetStringField(TEXT("usage"), Output ? UsageToString(Output->GetUsage()) : FString());
+    Json->SetStringField(TEXT("usage_id"), Output ? Output->GetUsageId().ToString(EGuidFormats::DigitsWithHyphens) : FString());
     Json->SetNumberField(TEXT("module_index"), ModuleIndex);
     Json->SetStringField(TEXT("node_guid"), Module ? Module->NodeGuid.ToString(EGuidFormats::DigitsWithHyphens) : FString());
     Json->SetStringField(TEXT("function_name"), Module ? Module->GetFunctionName() : FString());
@@ -181,6 +208,7 @@ TSharedPtr<FJsonValue> ModuleToRow(int32 EmitterIndex, UNiagaraNodeOutput* Outpu
     Row.Add(MakeShared<FJsonValueString>(Module ? Module->GetFunctionName() : FString()));
     Row.Add(MakeShared<FJsonValueString>(Module && Module->FunctionScript ? Module->FunctionScript->GetPathName() : FString()));
     Row.Add(MakeShared<FJsonValueBoolean>(Module ? Module->IsNodeEnabled() : false));
+    Row.Add(MakeShared<FJsonValueString>(Output ? Output->GetUsageId().ToString(EGuidFormats::DigitsWithHyphens) : FString()));
     return MakeShared<FJsonValueArray>(Row);
 }
 

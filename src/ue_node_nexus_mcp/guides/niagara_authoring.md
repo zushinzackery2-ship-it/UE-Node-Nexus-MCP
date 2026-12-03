@@ -41,6 +41,50 @@ The mirror exports Niagara by reflection, so it is the primary surface:
   removed (`ns_renderer_add/remove/set_prop`).
 - `[user]` - the exposed parameter store (`ns_user_param_*`).
 - `[stack Name/Group]` - module stack lines and their rapid-iteration inputs.
+- `[stages Name]` - simulation-stage and event-handler declarations, editable
+  properties, enable state and simulation-stage order.
+
+Simulation stages and event handlers have distinct stacks. Declare an author id
+in `[stages Name]`, then use `Stage:id` or `Event:id` as the stack group:
+
+```nexus
+[stages Rain]
+advect : NiagaraSimulationStageGeneric { SimulationStageName=Advect, NumIterations=2 }
+location : EventHandler { SourceEventName=LocationEvent, ExecutionMode=EveryParticle }
+[stack Rain/Stage:advect]
+[stack Rain/Event:location]
+```
+
+These are independent examples: simulation stages need a GPU emitter; event
+handlers need a CPU emitter and a matching event source. `SourceEmitterID` uses
+the source emitter handle GUID; the all-zero GUID selects the current emitter.
+Stage iteration/dispatch bindings accept an integer or `@link(User.Iterations)`
+with a compatible user parameter. Keep inherited stage declarations when editing
+an inherited emitter; UE controls whether a stage can be removed or reordered.
+
+`niagara_modules_list(format="full")` supplies `usage_id` for each module.
+Pass that id with `usage="ParticleSimulationStageScript"` or
+`usage="ParticleEventScript"` when editing modules directly. A usage shared by
+several stages requires its id. The text workflow resolves author ids for you.
+Removing a stage declaration and its stack removes the owned graph together.
+
+## Dynamic input expressions
+
+Module arguments can create or edit a dynamic input using an existing Niagara
+DynamicInput script asset. The first argument is its full asset path; subsequent
+arguments name its inputs. Expressions nest, and child values support the same
+local, `@link` and `@convert` forms as module inputs:
+
+```nexus
+rate : SpawnRate(SpawnRate=@dynamic(/Niagara/DynamicInputs/UniformRange/V2/RandomRangeFloat.RandomRangeFloat,Minimum=2,Maximum=@link(User.Max)))
+```
+
+The script output must match the parent input type. Editing children of the same
+script preserves its function node; omitted children reset to their native
+defaults. Replacing the expression with a literal restores a local value.
+Pull emits a canonical expression with named children in sorted order and
+default overrides omitted. Scratch scripts and custom HLSL still export as the
+opaque `@dynamic` marker; this expression form selects saved script assets.
 
 Four hidden operations remain deliberately available outside the mirror, because
 their property predicate is wider than the mirror's `IsEditableProperty`

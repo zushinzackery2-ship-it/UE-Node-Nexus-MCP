@@ -11,6 +11,8 @@ from ..schema.lock import SchemaLock
 from ..errors import SyncError
 from ..text.semantic import values_equal
 from ..text.values import is_marker
+from ..niagara_stages import diff_stages, remove_stages, move_stages, extended_group
+from ..niagara_dynamic import parse_dynamic
 
 ASSIGNMENT_MODULE = "SetVariables"
 PARAMETER_REFERENCE = re.compile(r"@(link|convert)\(([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)\)")
@@ -22,14 +24,25 @@ def diff_niagara(local: Document, base: Document | None, plan: AssetPlan, kind: 
     _diff_user_params(local.section("user"), base.section("user") if base else None, plan)
     if kind == "niagara_system":
         _diff_emitters(local, base, plan)
+    diff_stages(local, base, plan)
     for section in local.find_sections("stack"):
         before = base.section("stack", section.args) if base else None
         _diff_stack(section, before, plan, kind, schema)
     for section in base.find_sections("stack") if base else []:
+        if local.section("stack", section.args) is None and any(decl.opaque for decl in section.decls()):
+            emitter, _ = _split(section.args, kind)
+            if kind != "niagara_system" or local.section("emitter", emitter) is not None:
+                plan.error("opaque_stack_edit", "pull the current stage declarations before deleting a legacy opaque stack", section.line)
+            continue
         if local.section("stack", section.args) is None and section.decls() and not section.decls()[0].opaque:
             emitter, group = _split(section.args, kind)
+            stages = local.section("stages", emitter)
+            if extended_group(group) and (not stages or group.split(":", 1)[1] not in stages.decl_map()):
+                continue
             for decl in section.decls():
                 plan.add("ns_module_remove", emitter=emitter, group=group, id=decl.id)
+    remove_stages(local, base, plan)
+    move_stages(local, base, plan)
     for section in local.find_sections("renderers"):
         before = base.section("renderers", section.args) if base else None
         _diff_renderers(section, before, plan, schema)
@@ -115,7 +128,11 @@ def _module_script(decl: Decl, schema: SchemaLock | None) -> str | None:
 
 def _diff_stack(local: Section, base: Section | None, plan: AssetPlan, kind: str, schema: SchemaLock | None = None) -> None:
     emitter, group = _split(local.args, kind)
-    if group.startswith("Event:") or group.startswith("Stage:"):
+    if any(decl.opaque for decl in local.decls()) or (base and any(decl.opaque for decl in base.decls())):
+        from ..text.emitter import emit
+
+        if base is None or emit(Document(sections=[local])) != emit(Document(sections=[base])):
+            plan.error("opaque_stack_edit", "pull the current stage declarations before editing a legacy opaque stack", local.line)
         return
     local_decls = {decl.id: decl for decl in local.decls()}
     base_decls = {decl.id: decl for decl in base.decls()} if base else {}
@@ -165,6 +182,14 @@ def _add_input(plan: AssetPlan, decl: Decl, identifier: str, key: str, value: st
     if before is not None and values_equal(before, value, field_type(decl, key)):
         return
     linked = PARAMETER_REFERENCE.fullmatch(value)
+    if value.startswith("@dynamic("):
+        try:
+            tree = parse_dynamic(value)
+        except ValueError as error:
+            plan.error("invalid_dynamic_input", str(error), decl.line)
+            return
+        plan.add("ns_module_input_dynamic", line=decl.line, id=identifier, input=key, dynamic=tree, **common)
+        return
     if linked is not None:
         verb = "ns_module_input_convert" if linked.group(1) == "convert" else "ns_module_input_link"
         plan.add(verb, line=decl.line, id=identifier, input=key,

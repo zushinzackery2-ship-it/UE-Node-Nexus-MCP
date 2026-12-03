@@ -1,5 +1,6 @@
 #include "UeNodeNexusVfxTranscode.h"
 #include "Inputs/NexusNiagaraInputApply.h"
+#include "Niagara/Stages/NexusNiagaraStages.h"
 
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
@@ -41,14 +42,15 @@ int32 EmitterIndex(UNiagaraSystem* System, const FString& Name)
     return INDEX_NONE;
 }
 
-UNiagaraNodeOutput* StackOutput(UNiagaraSystem* System, int32 Emitter, const FString& Group)
+UNiagaraNodeOutput* StackOutput(UNiagaraSystem* System, int32 Emitter, const FString& Group, const TMap<FString, FString>& Ids)
 {
     ENiagaraScriptUsage Usage;
-    if (Emitter == INDEX_NONE || !UsageFromGroup(Group, Usage))
+    FGuid UsageId;
+    if (Emitter == INDEX_NONE || !ResolveNiagaraStackGroup(Group, Ids, Usage, UsageId))
     {
         return nullptr;
     }
-    return NiagaraModuleStack::ResolveOutputNode(&System->GetEmitterHandles()[Emitter], NiagaraModuleStack::UsageToString(Usage));
+    return NiagaraModuleStack::ResolveOutputNode(&System->GetEmitterHandles()[Emitter], NiagaraModuleStack::UsageToString(Usage), UsageId);
 }
 
 int32 ModuleIndex(UNiagaraNodeOutput* Output, const FString& Guid)
@@ -78,8 +80,22 @@ TArray<FString> ModuleScriptMatches(const FString& Text)
     return Matches;
 }
 
+TSharedPtr<FJsonObject> BasePayload(UNiagaraSystem* System, int32 Emitter)
+{
+    TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("asset_path"), System->GetPathName());
+    if (Emitter != INDEX_NONE)
+    {
+        Payload->SetNumberField(TEXT("emitter_index"), Emitter);
+    }
+    return Payload;
+}
+
+
+}
+
 // Re-enter an existing Niagara handler with a synthesized payload; failures become plan failures.
-bool Reenter(const TCHAR* Operation, TSharedPtr<FJsonObject> (*Handler)(const FString&, const FString&, const TSharedPtr<FJsonObject>&), const TSharedPtr<FJsonObject>& Payload, int32 Index, FApplyContext& Context, TSharedPtr<FJsonObject>& OutData)
+bool VfxTranscode::Reenter(const TCHAR* Operation, TSharedPtr<FJsonObject> (*Handler)(const FString&, const FString&, const TSharedPtr<FJsonObject>&), const TSharedPtr<FJsonObject>& Payload, int32 Index, FApplyContext& Context, TSharedPtr<FJsonObject>& OutData)
 {
     Payload->SetBoolField(TEXT("dry_run"), false);
     Payload->SetBoolField(TEXT("save"), false);
@@ -99,20 +115,6 @@ bool Reenter(const TCHAR* Operation, TSharedPtr<FJsonObject> (*Handler)(const FS
     OutData = Response->TryGetObjectField(TEXT("data"), Data) && Data != nullptr ? *Data : MakeShared<FJsonObject>();
     Context.bChanged = true;
     return true;
-}
-
-TSharedPtr<FJsonObject> BasePayload(UNiagaraSystem* System, int32 Emitter)
-{
-    TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
-    Payload->SetStringField(TEXT("asset_path"), System->GetPathName());
-    if (Emitter != INDEX_NONE)
-    {
-        Payload->SetNumberField(TEXT("emitter_index"), Emitter);
-    }
-    return Payload;
-}
-
-
 }
 
 void VfxTranscode::ApplyNiagaraVerb(UNiagaraSystem* System, const TSharedPtr<FJsonObject>& Op, int32 Index,
@@ -164,48 +166,25 @@ void VfxTranscode::ApplyNiagaraVerb(UNiagaraSystem* System, const TSharedPtr<FJs
         Context.bChanged = true;
         return;
     }
+    if (Verb.StartsWith(TEXT("ns_stage_")))
+    {
+        if (!ApplyNiagaraStage(*System, System->GetEmitterHandles()[Emitter], Op, Context, Bindings, Error))
+        {
+            Context.Fail(Index, TEXT("stage_edit_failed"), Error);
+        }
+        return;
+    }
     if (Verb.StartsWith(TEXT("ns_renderer_")))
     {
-        const FString Id = Str(Op, TEXT("id"));
-        if (Verb == TEXT("ns_renderer_add"))
-        {
-            TSharedPtr<FJsonObject> Payload = BasePayload(System, Emitter);
-            FString Type = Str(Op, TEXT("class"));
-            Type.RemoveFromStart(TEXT("Niagara"));
-            Type.RemoveFromEnd(TEXT("RendererProperties"));
-            Payload->SetStringField(TEXT("renderer_type"), Type.ToLower());
-            if (Reenter(TEXT("niagara_renderer_create"), &HandleNiagaraRendererCreate, Payload, Index, Context, Data))
-            {
-                FVersionedNiagaraEmitterData* EmitterData = System->GetEmitterHandles()[Emitter].GetEmitterData();
-                if (EmitterData && EmitterData->GetRenderers().Num() > 0)
-                {
-                    const FString Guid = EmitterData->GetRenderers().Last()->GetMergeId().ToString(EGuidFormats::DigitsWithHyphens);
-                    Context.Ids.Add(Id, Guid);
-                    Context.Created.Add(Id, Guid);
-                }
-            }
-            return;
-        }
-        const FString* Guid = Context.Ids.Find(Id);
-        UNiagaraRendererProperties* Renderer = Guid ? FindRenderer(System, Emitter, *Guid) : nullptr;
-        if (Renderer == nullptr) { Context.Fail(Index, TEXT("renderer_not_found"), FString::Printf(TEXT("renderer not found: %s"), *Id)); return; }
-        if (Verb == TEXT("ns_renderer_remove"))
-        {
-            FNiagaraEmitterHandle& Handle = System->GetEmitterHandles()[Emitter];
-            Handle.GetInstance().Emitter->RemoveRenderer(Renderer, Handle.GetInstance().Version);
-            Context.bChanged = true;
-            return;
-        }
-        if (!ImportPropertyValue(Renderer, Str(Op, TEXT("name")), Str(Op, TEXT("value")), Error)) { Context.Fail(Index, TEXT("prop_failed"), Error); return; }
-        Context.bChanged = true;
+        ApplyNiagaraRenderer(System, Emitter, Op, Index, Context);
         return;
     }
     const FString Group = Str(Op, TEXT("group"));
-    UNiagaraNodeOutput* Output = StackOutput(System, Emitter, Group);
-    ENiagaraScriptUsage Usage;
-    if (Output == nullptr || !UsageFromGroup(Group, Usage)) { Context.Fail(Index, TEXT("stack_not_found"), FString::Printf(TEXT("stack not found: %s"), *Group)); return; }
+    UNiagaraNodeOutput* Output = StackOutput(System, Emitter, Group, Context.Ids);
+    if (Output == nullptr) { Context.Fail(Index, TEXT("stack_not_found"), FString::Printf(TEXT("stack not found: %s"), *Group)); return; }
     TSharedPtr<FJsonObject> Payload = BasePayload(System, Emitter);
-    Payload->SetStringField(TEXT("usage"), NiagaraModuleStack::UsageToString(Usage));
+    Payload->SetStringField(TEXT("usage"), NiagaraModuleStack::UsageToString(Output->GetUsage()));
+    Payload->SetStringField(TEXT("usage_id"), Output->GetUsageId().ToString(EGuidFormats::DigitsWithHyphens));
     const FString Id = Str(Op, TEXT("id"));
     if (Verb == TEXT("ns_module_add"))
     {
@@ -254,7 +233,7 @@ void VfxTranscode::ApplyNiagaraVerb(UNiagaraSystem* System, const TSharedPtr<FJs
         Reenter(TEXT("niagara_module_set_enabled"), &HandleNiagaraModuleSetEnabled, Payload, Index, Context, Data);
     }
     else if (Verb == TEXT("ns_module_input_set") || Verb == TEXT("ns_module_input_reset")
-        || Verb == TEXT("ns_module_input_link") || Verb == TEXT("ns_module_input_convert"))
+        || Verb == TEXT("ns_module_input_link") || Verb == TEXT("ns_module_input_convert") || Verb == TEXT("ns_module_input_dynamic"))
     {
         TArray<UNiagaraNodeFunctionCall*> Modules;
         NiagaraModuleStack::GetOrderedModules(Output, Modules);

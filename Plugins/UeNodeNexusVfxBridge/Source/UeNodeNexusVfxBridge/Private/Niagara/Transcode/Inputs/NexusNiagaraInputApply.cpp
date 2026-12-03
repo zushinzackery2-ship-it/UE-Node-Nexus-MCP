@@ -1,6 +1,7 @@
 #include "NexusNiagaraInputApply.h"
 
 #include "Binding/NexusNiagaraInputBinding.h"
+#include "Binding/NexusNiagaraDynamicInput.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "NiagaraEmitterHandle.h"
@@ -38,6 +39,22 @@ void ApplyModuleInput(UNiagaraSystem& System, FNiagaraEmitterHandle& Emitter,
     const bool bLink = Verb == TEXT("ns_module_input_link") || Verb == TEXT("ns_module_input_convert");
     FString Value;
     FInputBindingError Error;
+    if (Verb == TEXT("ns_module_input_dynamic"))
+    {
+        const TSharedPtr<FJsonObject>* Tree = nullptr;
+        bool Changed = false;
+        if (!Op->TryGetObjectField(TEXT("dynamic"), Tree) || Name.IsEmpty())
+        {
+            Error = {TEXT("invalid_dynamic_input"), TEXT("input and dynamic tree are required")};
+        }
+        else if (ApplyDynamicInput(System, Emitter, Module, Name, *Tree, Bindings, Changed, Error))
+        {
+            Context.bChanged |= Changed;
+            return;
+        }
+        RejectInput(System, Emitter, Module, Index, Name, TEXT("dynamic"), Error, Context);
+        return;
+    }
     if (Name.IsEmpty() || !Op->TryGetStringField(bLink ? TEXT("parameter")
         : (Verb == TEXT("ns_module_input_set") ? TEXT("value") : TEXT("default")), Value))
     {

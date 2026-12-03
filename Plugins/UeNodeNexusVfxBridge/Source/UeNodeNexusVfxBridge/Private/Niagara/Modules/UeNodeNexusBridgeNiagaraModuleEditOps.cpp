@@ -46,7 +46,7 @@ TSharedPtr<FJsonObject> HandleNiagaraModuleAdd(const FString& Operation, const F
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     Payload->TryGetBoolField(TEXT("save"), bSave);
 
-    UNiagaraNodeOutput* Output = NiagaraModuleStack::ResolveOutputNode(Handle, UsageText);
+    UNiagaraNodeOutput* Output = NiagaraModuleStack::ResolveOutputNode(Handle, Payload);
     UNiagaraScript* Script = LoadObject<UNiagaraScript>(nullptr, *ModuleScriptPath);
     if (!Output || !Script || Script->Usage != ENiagaraScriptUsage::Module)
     {

@@ -187,11 +187,19 @@ def verify_result(workspace, record, expected, actual) -> None:
         elif verb in ("connect_pins", "disconnect_pins"):
             graph = operation.get("graph")
             rows = graph_result(graph, desired, actual, checked_graphs)
+        elif verb == "ns_stage_move":
+            scope = "stages:" + operation["emitter"]
+            section = actual["semantic"]["sections"].get(scope, {})
+            event = operation.get("kind") == "Event"
+            stages = [section["entities"][key]["alias"] for key in section.get("order", [])
+                      if (section["entities"][key]["type"] == "EventHandler") == event]
+            index = operation["index"]
+            rows = differences(operation["id"], stages[index] if index < len(stages) else None, (scope, "order", index))
         else:
             alias = operation.get("id") or operation.get("new") or operation.get("name")
             graph = operation.get("graph") or operation.get("function")
             matches = matching_keys(wanted_aliases, alias, graph)
-            if verb in ("delete_node", "bp_variable_remove", "bp_component_remove", "bp_local_variable_remove"):
+            if verb in ("delete_node", "bp_variable_remove", "bp_component_remove", "bp_local_variable_remove", "ns_stage_remove"):
                 rows = [dict(field=[key[0], alias], expected=None, actual=received[key][1])
                         for key in matching_keys(received_aliases, alias, graph) if key not in wanted]
             for key in matches:

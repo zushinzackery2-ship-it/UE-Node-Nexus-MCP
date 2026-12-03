@@ -1,4 +1,4 @@
-"""Value contracts of Niagara's native type aliases, scoped to Niagara values."""
+"""Shared value contracts of Niagara's native type aliases."""
 
 KINDS = frozenset(("niagara_system", "niagara_emitter"))
 VALUE_TYPES = {"vector": "Vector3f", "vector2": "Vector2f", "vector4": "Vector4f",

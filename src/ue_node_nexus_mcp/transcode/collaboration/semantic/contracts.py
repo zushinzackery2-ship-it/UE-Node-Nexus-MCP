@@ -4,12 +4,14 @@ from ...blueprint.classes import node_name
 from ...diff.common import same_class
 from ...text.semantic import value
 from .blueprint import FUNCTION_NODES, positional_values
+from ...niagara_stages import stage_class
 
 
 def same_contract(decl, previous, family, schema=None, metadata=None):
     if not previous:
         return True
-    if not same_class(schema, family, decl.type_name, previous["type"]):
+    stage = decl.type_name.rsplit(".", 1)[-1].startswith("NiagaraSimulationStage")
+    if not (stage and stage_class(decl.type_name) == stage_class(previous["type"])) and not same_class(schema, family, decl.type_name, previous["type"]):
         return False
     if family == "k2node" and node_name(previous["type"]) in FUNCTION_NODES:
         positional = [value(text) for text in positional_values(decl, family, metadata, schema)]
