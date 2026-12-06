@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
-  "Version": 137895,
-  "VersionName": "0.6.0",
+  "Version": 137896,
+  "VersionName": "0.7.0",
   "FriendlyName": "UE Node Nexus Bridge",
   "Description": "Editor bridge for UE Node Nexus MCP fixed graph and asset operations.",
   "Category": "Editor",
@@ -24,6 +24,10 @@
     }
   ],
   "Plugins": [
+    {
+      "Name": "MovieRenderPipeline",
+      "Enabled": true
+    },
     {
       "Name": "GeometryProcessing",
       "Enabled": true

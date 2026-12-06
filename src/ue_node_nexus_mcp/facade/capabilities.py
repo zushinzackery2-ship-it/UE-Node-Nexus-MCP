@@ -48,13 +48,19 @@ def ue_context_get(include_counts: bool = True) -> dict[str, Any]:
             "ue_plan_validate",
             "ue_sync",
         ],
-        "recommended_next": "ue_sync",
+        "recommended_next": "ue_read",
+        "quick_paths": {
+            "read": dict(tool="ue_read", target="level"),
+            "publish": dict(tool="ue_sync", action="apply"),
+            "sequence": dict(tool="ue_execute", operation="batch_execute"),
+            "screenshot": dict(tool="ue_execute", operation="viewport_capture"),
+            "terrain": dict(tool="ue_execute", operation="landscape_height_region_get", write="landscape_height_region_set"),
+            "saved_map_copy": dict(tool="ue_execute", operation="level_snapshot_export"),
+        },
         "text_mirror": {
             "tool": "ue_sync",
             "edit_surface": "the .nexus text files under the mirror root are the only asset edit surface; change them with your own file tools, never with a script",
-            "flow": ["checkout", "edit the returned files_root .nexus files", "stage", "commit", "push (dry_run)", "push dry_run=false"],
-            "legacy_flow": ["status", "edit .nexus files", "lint", "push (dry_run)", "push dry_run=false"],
-            "legacy_note": "checkout enables collaboration; init/status/lint/push then require options.workspace_id, and init is refused",
+            "flow": ["checkout once", "edit the returned .nexus files", "apply"],
             "guides": [
                 {"operation": "workflow_guide_get", "payload": {"category": "collaboration"}},
                 {"operation": "workflow_guide_get", "payload": {"category": "text_mirror"}},
@@ -75,7 +81,7 @@ def ue_context_get(include_counts: bool = True) -> dict[str, Any]:
     state = active.get("state")
     if not active.get("instance_id") or state == "EXITED":
         data["recommended_next"] = "ue_execute"
-        data["recommended_call"] = dict(operation="bridge_instance_ensure", payload=dict(mode="reuse_only", dry_run=True))
+        data["recommended_call"] = dict(operation="bridge_instance_ensure", payload=dict(mode="reuse_only"))
     elif state in ("STARTING", "DRAINING", "STOPPING", "UNRESPONSIVE"):
         data["recommended_next"] = "ue_execute"
         data["recommended_call"] = dict(operation="bridge_instance_status", payload=dict(instance_id=active["instance_id"]))

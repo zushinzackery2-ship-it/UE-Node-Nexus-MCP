@@ -37,7 +37,7 @@ def publish_observed(schema, snapshot):
     if schema is None:
         return
     ports = signatures([(snapshot["semantic"]["kind"], to_document(snapshot, include_defaults=True))])
-    entries = schema.info().get("tables", dict()).get("material_functions", dict())
+    entries = schema.tables().get("material_functions", dict())
     records = dict()
     for path, value in ports.items():
         keys = [key for key, entry in entries.items() if object_path(entry.get("path", "")) == path]

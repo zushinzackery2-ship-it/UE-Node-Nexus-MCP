@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ...storage.io import atomic_write, canonical
 
-FORMAT = 8
+# ExpressionInput omission semantics changed; recapture the original author text.
+FORMAT = 9
 
 
 def location(workspace) -> Path:

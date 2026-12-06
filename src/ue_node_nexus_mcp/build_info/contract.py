@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import threading
-import time
+from collections import OrderedDict
 from typing import Any, Callable
 
 from ..registry.contracts import OPERATION_FEATURES, WRITE_OPERATIONS
@@ -33,17 +33,26 @@ def compatibility(data: dict[str, Any], operation: str) -> dict[str, Any] | None
 
 class ContractCache:
     def __init__(self) -> None:
-        self._entries: dict[str, tuple[float, dict[str, Any]]] = dict()
+        self._entries: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.RLock()
 
     def observe(self, target: str, response: dict[str, Any]) -> None:
-        if response.get("ok") and isinstance(response.get("data"), dict):
-            with self._lock:
-                self._entries[target] = (time.monotonic(), response["data"])
+        with self._lock:
+            if response.get("ok") and isinstance(response.get("data"), dict):
+                self._entries[target] = response["data"]
+                self._entries.move_to_end(target)
+                if len(self._entries) > 32:
+                    self._entries.popitem(last=False)
+            else:
+                self._entries.pop(target, None)
 
     def invalidate(self, target: str) -> None:
         with self._lock:
             self._entries.pop(target, None)
+
+    def capabilities(self, target: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._entries.get(target)
 
     def check(self, target: str, operation: str, payload: dict[str, Any],
               fetch: Callable[[], dict[str, Any]]) -> dict[str, Any] | None:
@@ -52,11 +61,13 @@ class ContractCache:
         if not needs_identity:
             return None
         with self._lock:
-            stamp, data = self._entries.get(target, (0.0, dict()))
-            if not data or time.monotonic() - stamp >= 5.0:
+            data = self._entries.get(target)
+            if data is None:
                 response = fetch()
                 if not response.get("ok"):
                     return response.get("error") or dict(code="bridge_contract_unavailable", message="Could not read the loaded plugin identity.")
                 data = response.get("data") or dict()
-                self._entries[target] = (time.monotonic(), data)
+                self.observe(target, response)
+            else:
+                self._entries.move_to_end(target)
             return compatibility(data, operation)

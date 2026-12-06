@@ -1,21 +1,36 @@
 """Schema lock: the reflection catalog one ``schema_export`` published.
 
-Files under ``<root>/.nexus/schema/<key>/``: ``key.json`` is the catalog
-manifest naming every record file of every family, and ``index.md`` with the
-per-category indexes are its readable views. A directory that still holds the
-first release's per-family tables is converted in place on first read, so every
-reader resolves through one record layout. Format 3 shares immutable records in
-``schema/.objects``; format 2 keeps its recorded files and checksum bindings.
+Under ``<root>/.nexus/schema/<key>/``, ``key.json`` names immutable family indexes
+and ``index.md`` links their readable views. Earlier embedded tables and
+checksum bindings remain readable. The first release's files migrate on read.
 """
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import RLock
 from typing import Any
 
 from ..storage.paths import schema_dir
+from .shards import FamilyTables
+
+
+@dataclass
+class _SharedCatalog:
+    stamp: tuple
+    manifest: dict
+    tables: FamilyTables
+    indexes: dict = field(default_factory=dict)
+    records: dict = field(default_factory=dict)
+    lock: Any = field(default_factory=RLock)
+
+
+_catalogs = OrderedDict()
+_catalog_lock = RLock()
+_catalog_limit = 16
 
 
 @dataclass
@@ -40,41 +55,64 @@ class SchemaLock:
         self.key = key
         self.used: dict[tuple[str, str], str] = dict()
         self.project_content_roots: frozenset[str] | None = None
-        self.records: dict[str, dict] = dict()
-        self._manifest: dict = dict()
-        self._manifest_stamp = None
-        self._indexes: dict = dict()
+        self._catalog = None
 
     @property
     def available(self) -> bool:
         return (self.directory / "key.json").is_file()
 
     def info(self) -> dict[str, Any]:
-        path = self.directory / "key.json"
-        if not path.is_file():
-            return dict()
-        stat = path.stat()
-        stamp = (stat.st_mtime_ns, stat.st_size)
-        if stamp != self._manifest_stamp:
-            manifest = _read_json(path) or dict()
-            if manifest.get("format") not in (2, 3):
-                from .catalog import ensure_format
+        catalog = self.catalog()
+        return catalog.manifest if catalog else dict()
 
-                manifest = ensure_format(self.directory, self.key)
-                stat = path.stat()
-                stamp = (stat.st_mtime_ns, stat.st_size)
-            self._manifest, self._manifest_stamp = manifest, stamp
-            self._indexes.clear()
-        return self._manifest
+    def catalog(self) -> _SharedCatalog | None:
+        path = self.directory / "key.json"
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            self._catalog = None
+            return None
+        stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        if self._catalog and self._catalog.stamp == stamp:
+            return self._catalog
+        location = (self.directory.resolve(), self.key)
+        with _catalog_lock:
+            shared = _catalogs.get(location)
+            if shared is None or shared.stamp != stamp:
+                manifest = _read_json(path) or dict()
+                if manifest.get("format") not in (2, 3, 4):
+                    from .catalog import ensure_format
+
+                    manifest = ensure_format(self.directory, self.key)
+                    stat = path.stat()
+                    stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+                shared = _SharedCatalog(stamp, manifest, FamilyTables(self.directory, manifest))
+                _catalogs[location] = shared
+            _catalogs.move_to_end(location)
+            if len(_catalogs) > _catalog_limit:
+                _catalogs.popitem(last=False)
+        self._catalog = shared
+        return shared
+
+    def tables(self):
+        catalog = self.catalog()
+        return catalog.tables if catalog else {}
+
+    @property
+    def records(self):
+        return self._catalog.records if self._catalog else {}
 
     def index(self, family: str):
         """Ranked spellings of one family, rebuilt only when the manifest moves."""
-        manifest = self.info()
-        if family not in self._indexes:
-            from .names import NameIndex
+        from .names import NameIndex
 
-            self._indexes[family] = NameIndex(family, manifest.get("tables", dict()).get(family, dict()))
-        return self._indexes[family]
+        catalog = self.catalog()
+        if not catalog:
+            return NameIndex(family, {})
+        with catalog.lock:
+            if family not in catalog.indexes:
+                catalog.indexes[family] = NameIndex(family, catalog.tables.get(family, {}))
+            return catalog.indexes[family]
 
     def resolve_class(self, family: str, name: str, *, aliases: bool = True) -> ClassInfo | None:
         """Resolve a short name, prefixed name or ``/Script/Module.Class`` path.

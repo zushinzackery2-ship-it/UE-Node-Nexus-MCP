@@ -62,6 +62,8 @@ static FString RequestBusyReason(const FString& Operation, const TSharedPtr<FJso
     bool bInspectAssets = true;
     Payload->TryGetBoolField(TEXT("include_assets"), bInspectAssets);
     return Operation == TEXT("bridge_capabilities_get") || Operation == TEXT("runtime_smoke_status")
+        || Operation == TEXT("movie_render_status") || Operation == TEXT("movie_render_cancel")
+        || Operation == TEXT("movie_render_queue_get")
         || (Operation == TEXT("diagnostics_get") && !bInspectAssets) ? FString() : Safety::AsyncBusyReason();
 }
 

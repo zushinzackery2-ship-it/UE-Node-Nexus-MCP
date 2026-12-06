@@ -22,7 +22,7 @@ TSharedPtr<FJsonObject> HandleLandscapeLayerInfoSet(const FString& Operation, co
         return MakeLandscapeLayerInfoError(Operation, RequestId, TEXT("invalid_request"), TEXT("layers must be a non-empty array"));
     }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     bool bSave = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     Payload->TryGetBoolField(TEXT("save"), bSave);

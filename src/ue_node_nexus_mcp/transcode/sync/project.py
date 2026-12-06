@@ -31,6 +31,7 @@ class ProjectContext:
     schema: SchemaLock | None = None
     warnings: list[str] = field(default_factory=list)
     project_content_roots: frozenset[str] | None = None
+    mirror_binding: dict[str, Any] = field(default_factory=dict)
 
     def info(self) -> dict[str, Any]:
         result = dict(root=str(self.root), project=self.project_name, project_dir=str(self.project),
@@ -71,6 +72,7 @@ def resolve_context(bridge: BridgeCall, env: dict[str, str] | None = None, cwd: 
     bridge_available = not offline
     warnings: list[str] = []
     content_roots = None
+    binding = {}
     if not offline:
         try:
             context = _data(call_ok(bridge, "project_context_get", {}))
@@ -81,9 +83,14 @@ def resolve_context(bridge: BridgeCall, env: dict[str, str] | None = None, cwd: 
                 if not isinstance(mounts, list) or any(not isinstance(item, dict) or not str(item.get("root", "")).startswith("/") for item in mounts):
                     raise SyncError("protocol_mismatch", "project content mount registration is malformed")
                 content_roots = frozenset(str(item["root"]).rstrip("/") for item in mounts)
-            capabilities = _data(call_ok(bridge, "bridge_capabilities_get", {}))
-            schema_key = str(capabilities.get("schema_key", ""))
-            engine_version = str(capabilities.get("engine_version", ""))
+            schema_key = str(context.get("schema_key", ""))
+            engine_version = str(context.get("engine_version", ""))
+            if not schema_key or not engine_version:
+                capabilities = _data(call_ok(bridge, "bridge_capabilities_get", {}))
+                schema_key = str(capabilities.get("schema_key", ""))
+                engine_version = str(capabilities.get("engine_version", ""))
+            if isinstance(context.get("mirror_binding"), dict):
+                binding = context["mirror_binding"]
         except SyncError as exc:
             bridge_available = False
             warnings.append(f"UE bridge unavailable: {exc}")
@@ -123,6 +130,7 @@ def resolve_context(bridge: BridgeCall, env: dict[str, str] | None = None, cwd: 
         schema=schema,
         warnings=warnings,
         project_content_roots=content_roots,
+        mirror_binding=binding,
     )
 
 
@@ -165,12 +173,27 @@ def stored_project_name(root: Path) -> str:
     return str(_read_project_info(candidates[0]).get("project_name") or candidates[0].name)
 
 
-def ensure_root_registered(bridge: BridgeCall, context: ProjectContext) -> dict[str, Any]:
+def ensure_root_registered(bridge: BridgeCall, context: ProjectContext,
+                           repository: Path | None = None, project_id: str = "") -> dict[str, Any]:
     context.root.mkdir(parents=True, exist_ok=True)
-    data = _data(call_ok(bridge, "transcode_root_set", {"root": str(context.root)}))
+    binding = context.mirror_binding
+    root_matches = same_directory(binding.get("root"), context.root)
+    repository_matches = repository is None or (same_directory(binding.get("collaboration_root"), repository)
+                                                  and binding.get("project_id") == project_id)
+    if root_matches and repository_matches:
+        return binding
+    payload = {"root": str(context.root)}
+    if repository is not None:
+        payload.update(collaboration_root=str(repository), project_id=project_id)
+    data = _data(call_ok(bridge, "transcode_root_set", payload))
+    context.mirror_binding = {**binding, **data, **payload}
     if not context.schema_key and data.get("schema_key"):
         context.schema_key = str(data["schema_key"])
     return data
+
+
+def same_directory(path, expected: Path) -> bool:
+    return isinstance(path, str) and bool(path) and Path(path).resolve() == expected.resolve()
 
 
 def export_operation(kind: str) -> str:

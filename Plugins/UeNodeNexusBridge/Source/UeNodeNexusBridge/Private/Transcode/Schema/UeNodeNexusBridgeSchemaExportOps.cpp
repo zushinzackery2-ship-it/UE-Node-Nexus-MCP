@@ -195,13 +195,18 @@ TSharedPtr<FJsonObject> HandleSchemaExport(const FString& Operation, const FStri
     {
         return MakeOperationError(Operation, RequestId, TEXT("schema_class_unavailable"), ClassError);
     }
-    const FString Key = SchemaKey();
+    if (!bDetailsOnly)
+    {
+        InvalidateSchemaIdentity();
+    }
+    FString Key;
+    const auto Environment = SchemaEnvironment(&Key);
     TArray<TPair<FString, TSharedPtr<FJsonObject>>> Files;
     TSharedPtr<FJsonObject> KeyJson = MakeShared<FJsonObject>();
     KeyJson->SetStringField(TEXT("key"), Key);
     KeyJson->SetStringField(TEXT("engine_version"), EngineVersionString());
     KeyJson->SetStringField(TEXT("generated_at"), FDateTime::UtcNow().ToIso8601());
-    KeyJson->SetObjectField(TEXT("environment"), SchemaEnvironment());
+    KeyJson->SetObjectField(TEXT("environment"), Environment);
     Files.Emplace(TEXT("key.json"), KeyJson);
     if (!bDetailsOnly)
     {

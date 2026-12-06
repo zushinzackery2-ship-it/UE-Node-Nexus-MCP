@@ -110,14 +110,15 @@ TSharedPtr<FJsonObject> HandleLevelActorPropertiesSet(const FString& Operation, 
     {
         return MakeOperationError(Operation, RequestId, TEXT("invalid_request"), TEXT("properties must be a non-empty object of dotted property paths"));
     }
-    bool bDryRun = true;
+    bool bDryRun = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     TArray<TSharedPtr<FJsonValue>> Invalid;
     for (const auto& Pair : (*Properties)->Values)
     {
         ActorProperties::FPath Path;
         FString Error;
-        if (!ActorProperties::Resolve(Target, *Pair.Key, Path, Error))
+        if (!ActorProperties::Resolve(Target, *Pair.Key, Path, Error)
+            || !ActorProperties::ValidateWrite(Target, Path, Pair.Value, Error))
         {
             auto Item = MakeShared<FJsonObject>();
             Item->SetStringField(TEXT("name"), Pair.Key);
@@ -130,7 +131,7 @@ TSharedPtr<FJsonObject> HandleLevelActorPropertiesSet(const FString& Operation, 
         auto Details = MakeShared<FJsonObject>();
         Details->SetStringField(TEXT("target_path"), TargetPath);
         Details->SetArrayField(TEXT("invalid"), Invalid);
-        return MakeOperationError(Operation, RequestId, TEXT("invalid_property"), TEXT("one or more property paths did not resolve to an editable property"), Details);
+        return MakeOperationError(Operation, RequestId, TEXT("invalid_property"), TEXT("one or more properties cannot accept the supplied value"), Details);
     }
     // Only names and values survive preflight. Never retain object/container
     // pointers across a PostEditChange callback or between batch entries.

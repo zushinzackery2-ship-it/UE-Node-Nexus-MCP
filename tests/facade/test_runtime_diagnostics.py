@@ -40,11 +40,12 @@ def test_diagnostic_read_summary_keeps_errors_visible(all_features, use_bridge):
     assert result["data"]["coverage"] == "partial"
 
 
-def test_operation_runtime_notice_survives_default_summary(all_features, use_bridge):
+def test_operation_runtime_notice_survives_default_inline_read(all_features, use_bridge):
     use_bridge(RoutingBridge(dict(project_context_get=dict(ok=True, data=dict(project_name="Demo"),
         runtime_diagnostics=dict(session_id="pie-one", error_count=6, next_cursor=9)))))
     result = ue_execute("project_context_get", dict())
-    assert result["data"]["runtime_diagnostics"]["error_count"] == 6
+    assert result["data"]["project_name"] == "Demo"
+    assert result["runtime_diagnostics"]["error_count"] == 6
 
 
 def test_large_diagnostic_detail_preserves_counts_and_paged_items(all_features, use_bridge, monkeypatch):

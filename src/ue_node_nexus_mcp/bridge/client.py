@@ -45,6 +45,19 @@ class UeBridgeClient:
         self._instances = instances or instance_manager
         self._contracts = ContractCache()
 
+    def supports(self, operation: str) -> bool:
+        work = getattr(self._instances, "work", None)
+        scope = work.get() if work is not None else None
+        if scope is None:
+            return False
+        data = self._contracts.capabilities(scope.cache_key)
+        if data is None:
+            response = self._call_scoped(scope, "bridge_capabilities_get", {}, None)
+            if not response.get("ok"):
+                return False
+            data = response.get("data") or {}
+        return operation in data.get("operations", ())
+
     def call(self, operation: str, payload: dict[str, Any], timeout_seconds: float | None = None) -> dict[str, Any]:
         if operation not in BRIDGE_OPERATIONS:
             raise ValueError(f"Unsupported operation: {operation}")

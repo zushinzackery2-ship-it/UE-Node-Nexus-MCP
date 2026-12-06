@@ -1,0 +1,44 @@
+{
+  "operations": [
+    {
+      "name": "level_snapshot_export",
+      "kind": "read",
+      "group": "level",
+      "risk": "low",
+      "hidden": false,
+      "local": true,
+      "default_response": "full",
+      "summary": "Copy one saved map and its dependency versions to a new project directory."
+    },
+    {
+      "name": "level_snapshot_manifest",
+      "kind": "read",
+      "group": "level",
+      "risk": "low",
+      "hidden": true,
+      "local": false,
+      "default_response": "full",
+      "summary": "Discover the disk package closure and dirty packages for a saved map."
+    },
+    {
+      "name": "landscape_height_region_get",
+      "kind": "read",
+      "group": "level",
+      "risk": "low",
+      "hidden": false,
+      "local": false,
+      "default_response": "full",
+      "summary": "Read a loaded Landscape height region from an edit layer or the composite heightmap."
+    },
+    {
+      "name": "landscape_height_region_set",
+      "kind": "write",
+      "group": "level",
+      "risk": "low",
+      "hidden": false,
+      "local": false,
+      "default_response": "full",
+      "summary": "Update a loaded Landscape height region in a specified edit layer."
+    }
+  ]
+}

@@ -8,6 +8,7 @@ cannot drift apart.
 
 from __future__ import annotations
 
+from difflib import get_close_matches
 from typing import Any
 
 from .specs import get_operation_spec
@@ -40,12 +41,26 @@ def unknown_field_error(operation: str, payload: dict[str, Any], code: str = "un
         aliases.update(filters="node_class_filter (use the filters.node_class value)", node_class="node_class_filter")
     elif operation == "graph_node_search":
         aliases.update(node_class_filter="filters.node_class", node_class="filters.node_class")
-    hints = dict((field, aliases[field]) for field in unknown if field in aliases)
+    hints = {}
+    for field in unknown:
+        if field in aliases:
+            hints[field] = aliases[field]
+        elif match := get_close_matches(field, accepted, n=1, cutoff=0.65):
+            hints[field] = match[0]
     result = dict(code=code, message=f"unsupported field(s) for {operation}: {', '.join(unknown)}",
                   fields=unknown, accepted_fields=accepted)
     if hints:
         result["field_mapping"] = hints
     return result
+
+
+def option_details(unknown, accepted):
+    accepted = sorted(accepted)
+    suggestions = {}
+    for field in unknown:
+        if match := get_close_matches(field, accepted, n=1, cutoff=0.65):
+            suggestions[field] = match[0]
+    return dict(unknown=sorted(unknown), allowed=accepted, suggestions=suggestions)
 
 
 def validate_operation_call(

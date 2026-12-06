@@ -1,6 +1,6 @@
 # Shared editor instances
 
-Version 0.6.0 / bridge contract 4 shares one editor for each physical `.uproject`
+Version 0.7.0 / bridge contract 4 shares one editor for each physical `.uproject`
 across MCP processes and workspaces belonging to the same Windows user.
 The user-level manager arbitrates starts and usage. The early UE Guard holds
 the project's process lock. Asset payloads still travel directly to UE.
@@ -234,7 +234,7 @@ session notices are preserved in that historical snapshot.
 
 ## Upgrade
 
-Install a matching 0.6.0 Wheel and both Bridge modules: `UeNodeNexusBridge` and
+Install a matching 0.7.0 Wheel and both Bridge modules: `UeNodeNexusBridge` and
 `UeNodeNexusGuard`; VFX is optional. All required DLLs need the same engine
 BuildId and contract 4, and main/Guard need the same source fingerprint.
 The manager validates the installed Guard before launch and UE reports loaded

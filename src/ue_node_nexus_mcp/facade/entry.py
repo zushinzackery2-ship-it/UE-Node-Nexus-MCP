@@ -15,19 +15,16 @@ from .read import (
     unsupported_target_details,
 )
 from .response import (
-    artifact_handle,
-    compact_data_summary,
     diagnostic_counts,
     diff_changes,
     minimal_error,
+    summarize_read,
     summarize_response,
-    with_optional_remaining_errors,
 )
 from .state import facade_state
 from ..registry.specs import get_operation_spec
 from ..registry.validation import unknown_field_error
 from ..runtime import enabled_features, thin_tool
-from ..diagnostics.summary import attach as attach_diagnostics
 
 VALID_RESPONSE_OPTION_FIELDS = {"allow_heavy", "mode"}
 
@@ -91,6 +88,9 @@ def ue_read(
     ordinary files on disk, so read them with your own file tools and validate an
     edit with ``ue_sync("lint")``.
 
+    Responses up to 48 KiB return their data inline. Larger responses include
+    an artifact and follow-up calls for paging.
+
     ``target="artifact"`` pages a stored response: ``query={artifact_id, path,
     cursor, limit_bytes}``. ``path`` is a dotted path such as ``data.conflicts``;
     a list there is returned as whole items from ``cursor`` with ``next_cursor``
@@ -119,24 +119,9 @@ def ue_read(
             route_target, operation, resolved_asset_path, operation_payload, raw_response = execute_auto_read(requested_path, query_payload, format)
         except ValueError as exc:
             return minimal_error("invalid_read", str(exc), {"target": target})
-        if format == "debug":
-            return raw_response
-        artifact = artifact_handle("auto_read", raw_response)
-        diff = facade_state.store_diff(operation, operation_payload, raw_response)
-        data = {
-            "target": target,
-            "route_target": route_target,
-            "operation": operation,
-            "format": format,
-            "resolved_asset_path": resolved_asset_path,
-            "summary": compact_data_summary(raw_response.get("data")),
-            "snapshot_token": artifact["id"],
-            "diff_token": diff.diff_token,
-            "state_token": f"state:{resolved_asset_path}:{diff.diff_token}",
-            "artifact": artifact,
-        }
-        attach_diagnostics(data, raw_response, operation, operation_payload)
-        return with_optional_remaining_errors(dict(ok=raw_response.get("ok", False), data=data), raw_response)
+        context = dict(target=target, route_target=route_target, format=format,
+                       resolved_asset_path=resolved_asset_path)
+        return summarize_read(operation, operation_payload, raw_response, context)
 
     operation = resolve_read_operation(target)
     if operation is None:
@@ -152,24 +137,7 @@ def ue_read(
         raw_response = execute_operation(operation, query_payload)
     except ValueError as exc:
         return minimal_error("invalid_read", str(exc), {"target": target})
-    if format == "debug":
-        return raw_response
-    if target == "diagnostics" and format == "detail":
-        return summarize_response(operation, query_payload, raw_response, "full")
-    artifact = artifact_handle(f"{target}_read", raw_response)
-    diff = facade_state.store_diff(operation, query_payload, raw_response)
-    data = {
-        "target": target,
-        "operation": operation,
-        "format": format,
-        "summary": compact_data_summary(raw_response.get("data")),
-        "snapshot_token": artifact["id"],
-        "diff_token": diff.diff_token,
-        "state_token": f"state:{asset_path or target}:{diff.diff_token}",
-        "artifact": artifact,
-    }
-    attach_diagnostics(data, raw_response, operation, query_payload)
-    return with_optional_remaining_errors({"ok": raw_response.get("ok", False), "data": data}, raw_response)
+    return summarize_read(operation, query_payload, raw_response, dict(target=target, format=format))
 
 
 def _validate_response_options(response_options: dict[str, Any]) -> dict[str, Any] | None:

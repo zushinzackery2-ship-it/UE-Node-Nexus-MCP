@@ -19,7 +19,7 @@ def test_refresh_does_not_accumulate_full_manifest_copies(tmp_path):
         manifest = publish(directory, "environment", dict(asset=dict(Example=record)))
         previous.append(manifest["tables"]["asset"]["Example"])
     assert not (directory / "indexes").exists()
-    assert read_json(directory / "key.json") == manifest
+    assert read_json(directory / "key.json") == {key: value for key, value in manifest.items() if key != "tables"}
     lock = SchemaLock(directory, "environment")
     assert lock.resolve_class("asset", "Example").props["Value"]["default"] == "3"
     for entry in previous:

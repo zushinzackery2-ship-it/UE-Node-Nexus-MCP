@@ -1,16 +1,14 @@
 #include "UeNodeNexusBridgeOperations.h"
+#include "UeNodeNexusBridgeLevelActorWriteInternal.h"
 
 #include "Editor.h"
-#include "Engine/Blueprint.h"
-#include "Engine/World.h"
+#include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 #include "Subsystems/EditorActorSubsystem.h"
 #include "UeNodeNexusBridgeJson.h"
 #include "UeNodeNexusBridgeObjectHelpers.h"
 
 namespace UeNodeNexusBridge
-{
-namespace
 {
 bool ReadVectorField(const TSharedPtr<FJsonObject>& Payload, const TCHAR* Field, FVector& OutValue)
 {
@@ -40,30 +38,6 @@ bool ReadRotatorField(const TSharedPtr<FJsonObject>& Payload, const TCHAR* Field
     (*Object)->TryGetNumberField(TEXT("roll"), Roll);
     OutValue = FRotator(Pitch, Yaw, Roll);
     return true;
-}
-
-UClass* ResolveActorClass(const FString& ClassPath)
-{
-    if (UClass* Direct = LoadClass<AActor>(nullptr, *ClassPath))
-    {
-        return Direct;
-    }
-    if (!ClassPath.Contains(TEXT("/")))
-    {
-        if (UClass* EngineClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Script/Engine.%s"), *ClassPath)))
-        {
-            return EngineClass;
-        }
-    }
-    if (UBlueprint* Blueprint = LoadObject<UBlueprint>(nullptr, *ClassPath))
-    {
-        UClass* Generated = Blueprint->GeneratedClass;
-        if (Generated != nullptr && Generated->IsChildOf(AActor::StaticClass()))
-        {
-            return Generated;
-        }
-    }
-    return nullptr;
 }
 
 UEditorActorSubsystem* GetActorSubsystemOrError(const FString& Operation, const FString& RequestId, TSharedPtr<FJsonObject>& OutError)
@@ -105,85 +79,6 @@ TSharedPtr<FJsonObject> MakeActorWriteData(AActor* Actor, bool bDryRun, bool bAp
     Data->SetBoolField(TEXT("applied"), bApplied);
     Data->SetBoolField(TEXT("changed"), bApplied);
     return Data;
-}
-}
-
-TSharedPtr<FJsonObject> HandleLevelActorSpawn(const FString& Operation, const FString& RequestId, const TSharedPtr<FJsonObject>& Payload)
-{
-    TSharedPtr<FJsonObject> Error;
-    UEditorActorSubsystem* ActorSubsystem = GetActorSubsystemOrError(Operation, RequestId, Error);
-    if (ActorSubsystem == nullptr)
-    {
-        return Error;
-    }
-
-    FString ClassPath;
-    if (!Payload->TryGetStringField(TEXT("class_path"), ClassPath) || ClassPath.IsEmpty())
-    {
-        return MakeOperationError(Operation, RequestId, TEXT("invalid_request"), TEXT("class_path is required"));
-    }
-    UClass* ActorClass = ResolveActorClass(ClassPath);
-    if (ActorClass == nullptr)
-    {
-        return MakeOperationError(Operation, RequestId, TEXT("class_not_found"), TEXT("class_path did not resolve to an AActor subclass"));
-    }
-
-    FVector Location = FVector::ZeroVector;
-    ReadVectorField(Payload, TEXT("location"), Location);
-    FRotator Rotation = FRotator::ZeroRotator;
-    ReadRotatorField(Payload, TEXT("rotation"), Rotation);
-    FVector Scale = FVector::OneVector;
-    const bool bHasScale = ReadVectorField(Payload, TEXT("scale"), Scale);
-    FString Label;
-    Payload->TryGetStringField(TEXT("label"), Label);
-
-    bool bDryRun = true;
-    Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
-
-    if (bDryRun)
-    {
-        TSharedPtr<FJsonObject> Data = MakeActorWriteData(nullptr, true, false);
-        Data->SetStringField(TEXT("class_path"), ActorClass->GetPathName());
-        Data->SetObjectField(TEXT("location"), MakeVectorJson(Location));
-        Data->SetObjectField(TEXT("rotation"), MakeRotatorJson(Rotation));
-        TSharedPtr<FJsonObject> Response = MakeEnvelope(Operation, RequestId, true);
-        Response->SetObjectField(TEXT("data"), Data);
-        return Response;
-    }
-
-    UWorld* World = GEditor->GetEditorWorldContext().World();
-    ULevel* Level = World != nullptr ? World->GetCurrentLevel() : nullptr;
-    if (Level == nullptr || World->WorldType != EWorldType::Editor)
-    {
-        return MakeOperationError(Operation, RequestId, TEXT("editor_world_unavailable"), TEXT("An editable level is required to spawn an actor"));
-    }
-
-    FActorSpawnParameters SpawnParameters;
-    SpawnParameters.OverrideLevel = Level;
-    SpawnParameters.ObjectFlags = RF_Transactional;
-    SpawnParameters.bCreateActorPackage = Level->IsUsingExternalActors();
-    SpawnParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    Level->Modify();
-    AActor* Actor = World->SpawnActor<AActor>(ActorClass, FTransform(Rotation, Location), SpawnParameters);
-    if (Actor == nullptr)
-    {
-        return MakeOperationError(Operation, RequestId, TEXT("spawn_failed"), TEXT("Editor refused to spawn the actor"));
-    }
-    if (bHasScale)
-    {
-        Actor->SetActorScale3D(Scale);
-    }
-    if (!Label.IsEmpty())
-    {
-        Actor->SetActorLabel(Label);
-    }
-    Actor->MarkPackageDirty();
-
-    TSharedPtr<FJsonObject> Data = MakeActorWriteData(Actor, false, true);
-    Data->SetObjectField(TEXT("transform"), MakeTransformJson(Actor->GetActorTransform()));
-    TSharedPtr<FJsonObject> Response = MakeEnvelope(Operation, RequestId, true);
-    Response->SetObjectField(TEXT("data"), Data);
-    return Response;
 }
 
 TSharedPtr<FJsonObject> HandleLevelActorDelete(const FString& Operation, const FString& RequestId, const TSharedPtr<FJsonObject>& Payload)
@@ -238,8 +133,20 @@ TSharedPtr<FJsonObject> HandleLevelActorTransformSet(const FString& Operation, c
     {
         return MakeOperationError(Operation, RequestId, TEXT("invalid_request"), TEXT("provide at least one of location / rotation / scale"));
     }
+    FString Space = TEXT("world");
+    Payload->TryGetStringField(TEXT("space"), Space);
+    const bool bRelative = Space == TEXT("relative");
+    USceneComponent* Root = Actor->GetRootComponent();
+    if (Space != TEXT("world") && !bRelative)
+    {
+        return MakeOperationError(Operation, RequestId, TEXT("invalid_request"), TEXT("space must be world or relative"));
+    }
+    if (!Root)
+    {
+        return MakeOperationError(Operation, RequestId, TEXT("root_component_missing"), TEXT("a root component is required to change the transform"));
+    }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
 
     TSharedPtr<FJsonObject> Data = MakeActorWriteData(Actor, bDryRun, !bDryRun);
@@ -247,15 +154,24 @@ TSharedPtr<FJsonObject> HandleLevelActorTransformSet(const FString& Operation, c
     if (!bDryRun)
     {
         Actor->Modify();
-        if (bHasLocation)
+        Root->Modify();
+        if (bRelative)
+        {
+            FTransform Transform = Root->GetRelativeTransform();
+            if (bHasLocation) Transform.SetLocation(Location);
+            if (bHasRotation) Transform.SetRotation(Rotation.Quaternion());
+            if (bHasScale) Transform.SetScale3D(Scale);
+            Root->SetRelativeTransform(Transform);
+        }
+        if (!bRelative && bHasLocation)
         {
             Actor->SetActorLocation(Location);
         }
-        if (bHasRotation)
+        if (!bRelative && bHasRotation)
         {
             Actor->SetActorRotation(Rotation);
         }
-        if (bHasScale)
+        if (!bRelative && bHasScale)
         {
             Actor->SetActorScale3D(Scale);
         }

@@ -11,6 +11,11 @@
 
 void VerifyPreviewPixels(FAutomationTestBase& Test, UMaterial* Material, float Expected)
 {
+    VerifyPreviewColor(Test, Material, FLinearColor(Expected, Expected, Expected));
+}
+
+void VerifyPreviewColor(FAutomationTestBase& Test, UMaterial* Material, const FLinearColor& Expected)
+{
     TStrongObjectPtr<UTextureRenderTarget2D> Target(NewObject<UTextureRenderTarget2D>(GetTransientPackage()));
     Target->InitCustomFormat(4, 4, PF_FloatRGBA, true);
     Target->UpdateResourceImmediate(true);
@@ -29,9 +34,9 @@ void VerifyPreviewPixels(FAutomationTestBase& Test, UMaterial* Material, float E
     for (const FLinearColor& Pixel : Pixels)
     {
         Test.TestTrue(TEXT("Preview GPU pixels use the current function value"),
-            FMath::IsNearlyEqual(Pixel.R, Expected, 0.001f)
-            && FMath::IsNearlyEqual(Pixel.G, Expected, 0.001f)
-            && FMath::IsNearlyEqual(Pixel.B, Expected, 0.001f));
+            FMath::IsNearlyEqual(Pixel.R, Expected.R, 0.001f)
+            && FMath::IsNearlyEqual(Pixel.G, Expected.G, 0.001f)
+            && FMath::IsNearlyEqual(Pixel.B, Expected.B, 0.001f));
     }
-    UE_LOG(LogTemp, Display, TEXT("Nexus preview GPU expected=%.3f pixels=%d"), Expected, Pixels.Num());
+    UE_LOG(LogTemp, Display, TEXT("Nexus preview GPU expected=%s pixels=%d"), *Expected.ToString(), Pixels.Num());
 }

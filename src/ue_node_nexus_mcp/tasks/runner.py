@@ -20,8 +20,10 @@ def run_one(record) -> None:
 
 def run_observed(record, owner, execute_operation, observed) -> None:
     try:
+        if record.receipt:
+            record.receipt.start(record.started_at)
         with record.work_scope.activate() if record.work_scope else nullcontext():
-            response = record.executor() if record.executor else execute_operation(record.operation, record.payload)
+            response = dispatch(record, execute_operation)
         response = finalize(response, record.operation, observed.last)
         with owner._lock:
             record.result = response
@@ -36,6 +38,27 @@ def run_observed(record, owner, execute_operation, observed) -> None:
             result = finalize(dict(ok=False, error=record.error), record.operation, observed.last)
             record.result = result
             record.diagnostic_snapshot = stored_fields(result)
+
+
+def dispatch(record, execute_operation):
+    if record.executor:
+        return record.executor()
+    receipt = record.receipt
+    if receipt is None:
+        return execute_operation(record.operation, record.payload)
+    if record.work_scope:
+        observed = execute_operation("level_current_get", {})
+        if observed.get("ok"):
+            data = observed.get("data") or {}
+            receipt.map_started(data.get("package_name") or data.get("world_path"))
+    if record.operation == "batch_execute":
+        from ..facade.batch import run_batch
+
+        return run_batch(record.payload["operations"], record.payload.get("continue_on_error", False), receipt.step)
+    receipt.step(0, record.operation)
+    response = execute_operation(record.operation, record.payload)
+    receipt.step(0, record.operation, response)
+    return response
 
 
 def worker_loop() -> None:

@@ -10,7 +10,18 @@ from ..diagnostics.summary import attach as attach_diagnostics, counts as data_d
 from ..diagnostics.contracts.response import attach as attach_contract
 from .changes import evidence as mutation_evidence
 
-LARGE_RESPONSE_INLINE_BYTE_LIMIT = 16 * 1024
+LARGE_RESPONSE_INLINE_BYTE_LIMIT = 48 * 1024
+
+SUMMARY_FIELDS = (
+    "asset_path", "asset_class_path", "level_path", "map_path", "world_path", "actor_path",
+    "object_path", "component_path", "class_path", "project_name", "graph_kind", "graph_name",
+    "format", "total", "count", "total_nodes", "returned_nodes", "actor_count",
+    "error_count", "warning_count", "coverage", "truncated",
+)
+SUMMARY_COLLECTIONS = (
+    "actors", "assets", "components", "properties", "parameters", "scalar_parameters",
+    "vector_parameters", "texture_parameters", "items", "operations",
+)
 
 
 def minimal_error(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -66,18 +77,18 @@ def artifact_handle(kind: str, response: dict[str, Any]) -> dict[str, Any]:
 
 def compact_data_summary(data: Any) -> str:
     if isinstance(data, dict):
-        parts: list[str] = []
-        for key in ("format", "asset_path", "graph_kind", "graph_name", "total_nodes", "returned_nodes", "truncated"):
-            if key in data:
-                parts.append(f"{key}={data[key]}")
-        if parts:
-            return ", ".join(parts)
-        return f"{len(data)} fields"
+        parts = [f"{key}={str(data[key])[:160]}" for key in SUMMARY_FIELDS
+                 if isinstance(data.get(key), (str, int, float, bool))]
+        parts.extend(f"{key}={len(data[key])}" for key in SUMMARY_COLLECTIONS
+                     if isinstance(data.get(key), (dict, list)))
+        if not parts and data:
+            parts = [f"fields: {', '.join(str(key)[:60] for key in list(data)[:8])}"]
+        return ", ".join(parts) or "empty object"
     if isinstance(data, list):
         return f"{len(data)} items"
     if data is None:
         return "no data"
-    return str(data)
+    return str(data)[:160]
 
 
 def response_payload_bytes(response: dict[str, Any]) -> int:
@@ -101,6 +112,32 @@ def diff_changes(diff: StoredDiff) -> list[list[Any]]:
     counts = diagnostic_counts(diff.response)
     changes.append(["diagnostics", counts["errors"], counts["warnings"]])
     return changes
+
+
+def summarize_read(
+    operation: str, payload: dict[str, Any], response: dict[str, Any], context: dict[str, str],
+) -> dict[str, Any]:
+    if context["format"] == "debug":
+        return response
+
+    payload_bytes = response_payload_bytes(response)
+    if payload_bytes > LARGE_RESPONSE_INLINE_BYTE_LIMIT:
+        result = _artifact_summary_for_large_response(
+            operation, payload, response, "full", payload_bytes, read_context=context,
+        )
+        if "error" in response:
+            result["error"] = response["error"]
+        return result
+
+    diff = facade_state.store_diff(operation, payload, response)
+    metadata = dict(context, operation=operation, diff_token=diff.diff_token)
+    data = response.get("data")
+    if not isinstance(data, dict):
+        return {**metadata, **response}
+
+    data = {**metadata, **data}
+    attach_contract(data, response, operation)
+    return {**response, "data": data}
 
 
 def summarize_response(operation: str, payload: dict[str, Any], response: dict[str, Any], mode: str) -> dict[str, Any]:
@@ -145,14 +182,20 @@ def _artifact_summary_for_large_response(
     response: dict[str, Any],
     mode: str,
     payload_bytes: int,
+    *,
+    read_context: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     data = response.get("data")
+    summary_data = data
+    if read_context and read_context["target"] == "auto" and isinstance(data, dict):
+        summary_data = data.get("result")
     diff = facade_state.store_diff(operation, payload, response)
     artifact = artifact_handle(f"{operation}_{mode}_response", response)
     summary = {
+        **(read_context or {}),
         "operation": operation,
         "response_mode": mode,
-        "summary": compact_data_summary(data),
+        "summary": compact_data_summary(summary_data),
         "stored_as_artifact": True,
         "truncated": True,
         "payload_bytes": payload_bytes,
@@ -163,7 +206,8 @@ def _artifact_summary_for_large_response(
         "diff_token": diff.diff_token,
         "diagnostics": diagnostic_counts(response),
     }
-    summary.update(mutation_evidence(payload, response, limit=20))
+    if read_context is None:
+        summary.update(mutation_evidence(payload, response, limit=20))
 
     asset_path = asset_path_from_payload(payload)
     if asset_path:

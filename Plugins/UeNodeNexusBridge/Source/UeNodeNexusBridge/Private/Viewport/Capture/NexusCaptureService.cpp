@@ -2,12 +2,9 @@
 
 #include "Containers/Ticker.h"
 #include "HAL/FileManager.h"
-#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/DateTime.h"
-#include "Misc/Guid.h"
 #include "Misc/Paths.h"
-#include "NexusLifecycle.h"
 #include "Diagnostics/Viewport/NexusViewportState.h"
 #include "Diagnostics/Viewport/NexusViewportShaderPhase.h"
 #include "Diagnostics/Viewport/NexusViewportDiagnosticsLog.h"
@@ -24,6 +21,8 @@ struct FJob
     FString Target;
     FString RequestId;
     double Deadline = 0;
+    double NextDraw = 0;
+    int32 DrawRequests = 0;
     bool bShowUi = false;
     bool bSubmitted = false;
     bool bProcessed = false;
@@ -146,6 +145,8 @@ static void OnRendered(FViewport* Viewport)
         return;
     }
     Active->bSubmitted = true;
+    Active->NextDraw = 0;
+    Active->DrawRequests = 0;
     Processed = FScreenshotRequest::OnScreenshotRequestProcessed().AddLambda([]()
     {
         if (Active)
@@ -166,33 +167,53 @@ static bool Tick(float Delta)
     {
         return false;
     }
-    FString Resolved;
-    if (ResolveViewport(Active->Target, Resolved) != Active->Viewport)
-    {
-        Finish(TEXT("capture_viewport_changed"));
-        return false;
-    }
-    const FString Path = Active->Receipt->GetStringField(TEXT("file_path"));
-    if (FPlatformTime::Seconds() >= Active->Deadline)
-    {
-        Finish(TEXT("capture_timeout"));
-        return false;
-    }
     if (Active->bProcessed)
     {
         Finish(FString());
         return false;
     }
+    FString Resolved;
+    FLevelEditorViewportClient* LevelClient = nullptr;
+    if (ResolveViewport(Active->Target, Resolved, LevelClient) != Active->Viewport)
+    {
+        Finish(TEXT("capture_viewport_changed"));
+        return false;
+    }
+    const FString Path = Active->Receipt->GetStringField(TEXT("file_path"));
+    const double Now = FPlatformTime::Seconds();
+    if (Now >= Active->Deadline)
+    {
+        Finish(Active->bSubmitted ? TEXT("capture_write_timeout") : TEXT("capture_no_frame_rendered"));
+        return false;
+    }
     if (Active->bSubmitted && FScreenshotRequest::GetFilename() != Path)
     {
         Finish(TEXT("capture_request_replaced"));
+        return false;
+    }
+    if (LevelClient && Now >= Active->NextDraw && Active->DrawRequests < 32
+        && !IsBridgeDispatchActive() && Safety::EngineBusyReason().IsEmpty())
+    {
+        auto CurrentState = MakeShared<FJsonObject>();
+        if (!ReadViewportState(*Active->Viewport, LevelClient, *CurrentState))
+        {
+            Finish(TEXT("capture_viewport_not_drawable"));
+            return false;
+        }
+        if (!CurrentState->GetBoolField(TEXT("realtime")))
+        {
+            ++Active->DrawRequests;
+            Active->NextDraw = Now + 0.1;
+            // CoreTicker runs after viewport ticks. Render only the admitted target if normal draw has not picked it up.
+            DrawLevelViewport(*LevelClient);
+        }
     }
     return Active.IsValid();
 }
 
 TSharedPtr<FJsonObject> Submit(const FString& RequestId, const FString& BaseName,
     const FString& Target, bool bShowUi, double Timeout, bool bDryRun, FString& Error, bool bRetainScope,
-    const TSharedPtr<FJsonObject>& Phase)
+    const TSharedPtr<FJsonObject>& Phase, TSharedPtr<FJsonObject>* ErrorDetails)
 {
     const bool bAdmissionValid = bRetainScope ? Safety::Holds(RequestId) : Safety::AsyncBusyReason().IsEmpty();
     if (!IsInGameThread() || Active || !bAdmissionValid
@@ -202,42 +223,23 @@ TSharedPtr<FJsonObject> Submit(const FString& RequestId, const FString& BaseName
         return nullptr;
     }
     FString Resolved;
-    FViewport* Viewport = ResolveViewport(Target, Resolved);
+    FLevelEditorViewportClient* LevelClient = nullptr;
+    FViewport* Viewport = ResolveViewport(Target, Resolved, LevelClient);
     if (!Viewport)
     {
         Error = TEXT("viewport_unavailable");
         return nullptr;
     }
-    const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
-    const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir()
-        / (BaseName + TEXT("_") + Id + TEXT(".png")));
-    auto Receipt = MakeShared<FJsonObject>();
-    Receipt->SetNumberField(TEXT("capture_protocol"), 1);
-    Receipt->SetStringField(TEXT("capture_id"), Id);
-    Receipt->SetStringField(TEXT("request_id"), RequestId);
-    Receipt->SetStringField(TEXT("file_path"), Path);
-    Receipt->SetStringField(TEXT("receipt_path"), Path + TEXT(".capture.json"));
-    Receipt->SetStringField(TEXT("target"), Resolved);
-    Receipt->SetStringField(TEXT("state"), bDryRun ? TEXT("preview") : TEXT("queued"));
-    Receipt->SetStringField(TEXT("started_at"), FDateTime::UtcNow().ToIso8601());
-    Receipt->SetNumberField(TEXT("producer_pid"), FPlatformProcess::GetCurrentProcessId());
-    auto Producer = MakeShared<FJsonObject>();
-    const auto Identity = NexusLifecycle::Snapshot();
-    const TCHAR* ProducerFields[] =
+    const auto Receipt = MakeReceipt(RequestId, BaseName, Resolved, bDryRun);
+    if (!ReadViewportState(*Viewport, LevelClient, *Receipt))
     {
-        TEXT("pid"), TEXT("process_created"), TEXT("executable")
-    };
-    for (const TCHAR* Key : ProducerFields)
-    {
-        if (const auto* Value = Identity->Values.Find(Key))
+        Error = TEXT("capture_viewport_not_drawable");
+        if (ErrorDetails)
         {
-            Producer->SetField(Key, *Value);
+            *ErrorDetails = Receipt;
         }
+        return nullptr;
     }
-    Receipt->SetObjectField(TEXT("producer"), Producer);
-    Receipt->SetBoolField(TEXT("dry_run"), bDryRun);
-    Receipt->SetBoolField(TEXT("requested"), !bDryRun);
-    Receipt->SetBoolField(TEXT("exists"), false);
     Receipt->SetStringField(TEXT("scheduling"), TEXT("target_normal_draw"));
     if (Phase.IsValid())
     {
@@ -247,7 +249,7 @@ TSharedPtr<FJsonObject> Submit(const FString& RequestId, const FString& BaseName
     {
         return Receipt;
     }
-    if (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true) || !WriteReceipt(Receipt))
+    if (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Receipt->GetStringField(TEXT("file_path"))), true) || !WriteReceipt(Receipt))
     {
         Error = TEXT("capture_journal_failed");
         return nullptr;
@@ -274,6 +276,8 @@ TSharedPtr<FJsonObject> Submit(const FString& RequestId, const FString& BaseName
     Active->Deadline = FPlatformTime::Seconds() + Timeout;
     Rendered = UGameViewportClient::OnViewportRendered().AddStatic(&OnRendered);
     Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick));
+    InvalidateLevelViewport(LevelClient);
+    Active->NextDraw = FPlatformTime::Seconds() + 0.1;
     UE_LOG(LogNexusViewportDiagnostics, Display, TEXT("capture request=%s state=queued target=%s timeout=%.3f"),
         *RequestId, *Resolved, Timeout);
     return MakeShared<FJsonObject>(*Receipt);

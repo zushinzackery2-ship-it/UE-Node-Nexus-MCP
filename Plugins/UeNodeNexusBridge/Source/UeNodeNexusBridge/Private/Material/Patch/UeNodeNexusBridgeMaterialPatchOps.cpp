@@ -21,7 +21,7 @@ namespace UeNodeNexusBridge
 {
 TSharedPtr<FJsonObject> HandleMaterialGraphPatch(const FString& Operation, const FString& RequestId, UMaterial* Material, const TSharedPtr<FJsonObject>& Payload)
 {
-    bool bDryRun = true;
+    bool bDryRun = false;
     bool bCompileAfter = true;
     FString DiffFormat = TEXT("compact");
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);

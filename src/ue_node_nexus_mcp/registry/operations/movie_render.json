@@ -1,0 +1,14 @@
+{
+  "operations": [
+    {"name": "movie_render_queue_get", "kind": "read", "group": "movie_render", "risk": "low", "hidden": false, "local": false, "default_response": "full", "summary": "Read the editor Movie Render Queue, jobs and shot selection."},
+    {"name": "movie_render_queue_load", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Load a saved MoviePipelineQueue into the editor queue."},
+    {"name": "movie_render_queue_save", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Save the editor render queue and its settings as an asset."},
+    {"name": "movie_render_job_set", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Create or edit an MRQ job's sequence, map, preset and enabled shots."},
+    {"name": "movie_render_job_delete", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Remove a job from the editor Movie Render Queue."},
+    {"name": "movie_render_settings_get", "kind": "read", "group": "movie_render", "risk": "low", "hidden": false, "local": false, "default_response": "full", "summary": "Discover MRQ setting classes, native properties and schema."},
+    {"name": "movie_render_settings_set", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Apply native MRQ settings atomically to a job."},
+    {"name": "movie_render_start", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Start rendering the enabled jobs with the local PIE executor."},
+    {"name": "movie_render_status", "kind": "read", "group": "movie_render", "risk": "low", "hidden": false, "local": false, "default_response": "full", "summary": "Read render progress, errors and the actual output file receipt."},
+    {"name": "movie_render_cancel", "kind": "write", "group": "movie_render", "risk": "medium", "hidden": false, "local": false, "default_response": "full", "summary": "Request cancellation of one active Nexus render."}
+  ]
+}

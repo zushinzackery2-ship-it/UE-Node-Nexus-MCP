@@ -59,7 +59,7 @@ def test_a_read_response_cannot_claim_creation_from_its_asset_path(all_features,
 @pytest.mark.parametrize("mode", ["full", "debug"])
 def test_large_deletion_receipt_keeps_mutation_evidence_beside_artifact(all_features, use_bridge, mode):
     raw = deletion_response(ASSETS)
-    raw["data"]["log"] = "evidence " * 3000
+    raw["data"]["log"] = "evidence " * 6500
     use_bridge(RoutingBridge(dict(asset_delete_batch=deepcopy(raw))))
     result = ue_execute("asset_delete_batch", dict(asset_paths=ASSETS, dry_run=False), response=dict(mode=mode))
     assert result["data"]["stored_as_artifact"]

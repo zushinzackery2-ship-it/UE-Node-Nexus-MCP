@@ -7,7 +7,7 @@ from time import monotonic
 
 from ...storage.paths import object_path
 from ...errors import SyncError
-from ...sync.project import call_ok, export_operation
+from ...sync.project import call_ok, ensure_root_registered, export_operation
 from ...sync.status import query_ue
 from ..history import History
 from ..jobs.state import timed
@@ -18,7 +18,7 @@ from ...storage.io import atomic_write, canonical, confined, digest, read_json
 def bind(bridge, context, store) -> dict:
     if not context.bridge_available:
         raise SyncError("bridge_unavailable", "this operation requires the bound editor")
-    data = call_ok(bridge, "transcode_root_set", dict(root=str(context.root), collaboration_root=str(store.root), project_id=store.project_id)).get("data") or dict()
+    data = ensure_root_registered(bridge, context, store.root, store.project_id)
     if data.get("collaboration_version") != 1 or not data.get("editor_epoch"):
         raise SyncError("protocol_mismatch", "collaboration requires matching core and VFX plugins with protocol 1")
     return data

@@ -67,7 +67,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read operations supported by loaded bridge modules."
     },
     {
@@ -79,6 +79,16 @@
       "local": true,
       "default_response": "full",
       "summary": "Validate then sequentially run a short list of internal operations in one call."
+    },
+    {
+      "name": "bridge_batch_execute",
+      "kind": "write",
+      "group": "core",
+      "risk": "low",
+      "hidden": true,
+      "local": false,
+      "default_response": "full",
+      "summary": "Run a prevalidated group of short editor operations within a frame budget."
     },
     {
       "name": "task_submit",
@@ -177,7 +187,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read active Unreal project context."
     },
     {

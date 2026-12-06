@@ -14,8 +14,9 @@ from ..transcode.sync.lifecycle import run_managed_sync
 from ..instances.errors import InstanceError
 from ..diagnostics.contracts.response import DIAGNOSTIC_FIELDS
 from ..diagnostics.contracts.workflows import attach_report, successful
+from ..registry.validation import option_details
 
-SyncAction = Literal["init", "checkout", "workspaces", "status", "fetch", "pull", "lint", "push", "schema",
+SyncAction = Literal["hlsl", "init", "checkout", "workspaces", "status", "fetch", "pull", "lint", "apply", "push", "schema",
                      "stage", "unstage", "commit", "amend", "merge", "resolve", "continue", "abort", "recover", "close",
                      "branch", "switch", "tag", "log", "show", "diff", "blame", "reflog", "stash", "restore", "revert", "reset", "cherry-pick", "rebase",
                      "job_status", "job_result", "job_cancel"]
@@ -30,11 +31,15 @@ def ue_sync(
 ) -> dict[str, Any]:
     """Version and collaborate on UE assets through independent text workspaces.
 
+    hlsl compiles options.source_text / options.entry into an editable MaterialFunction
+    at paths[0] and writes the generated workspace text. Pass dry_run=True to preview.
+    Regeneration preserves layout and rejects manual logic changes.
+
     The editable surface is text: ``.nexus`` files under the shared project root
     returned by ``bridge_instance_ensure`` mirror Material,
     MaterialFunction, MaterialInstance, Blueprint, Niagara and property-bag assets.
-    Edit those files with your own file tools; never generate or patch them with a
-    script, and never write conflict markers into them.
+    Edit those files with file tools, or generate a material function with the
+    hlsl action. Avoid ad-hoc scripts and never write conflict markers into them.
 
     checkout creates a workspace; its absolute files_root is this agent's editable
     copy. Pass options.workspace_id to subsequent actions. stage/commit record
@@ -64,7 +69,8 @@ def ue_sync(
         return minimal_error("invalid_request", "options must be an object", {"action": action})
     unknown = sorted(set(options or {}) - _OPTION_KEYS[action])
     if unknown:
-        return minimal_error("invalid_option", f"unsupported option(s) for {action}: {', '.join(unknown)}", {"allowed": sorted(_OPTION_KEYS[action])})
+        return minimal_error("invalid_option", f"unsupported option(s) for {action}: {', '.join(unknown)}",
+                             option_details(unknown, _OPTION_KEYS[action]))
     force = (options or {}).get("force")
     if force not in (None, "local", "ue"):
         return minimal_error("invalid_option", "force must be \"local\" or \"ue\"", {"action": action})

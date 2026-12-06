@@ -19,7 +19,7 @@ def graph_patch_apply(
     operations: list[dict[str, Any]],
     graph_name: str | None = None,
     graph_kind: Literal["material", "material_function", "blueprint", "auto"] = "auto",
-    dry_run: bool = True,
+    dry_run: bool = False,
     compile_after: bool = True,
     format: Literal["compact", "full"] = "compact",
 ) -> dict[str, Any]:

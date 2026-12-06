@@ -16,7 +16,7 @@ from .prepare import prepare
 from .units import run_units
 
 
-def push(bridge, context, workspace, paths, options: dict, proposal=None) -> dict:
+def push(bridge, context, workspace, paths, options: dict, proposal=None, *, prepare_source=None) -> dict:
     ensure_schema(bridge, context)
     workspace.schema = context.schema
     if not options.get("save", True):
@@ -35,10 +35,12 @@ def push(bridge, context, workspace, paths, options: dict, proposal=None) -> dic
                                 outstanding(unfinished))
         else:
             pending(bridge, context, workspace)
-        return publish_locked(bridge, context, workspace, paths, options, proposal)
+        if prepare_source is not None:
+            options = dict(options, revision=prepare_source())
+        return publish_locked(bridge, context, workspace, paths, options, proposal, persistent_preview=prepare_source is None)
 
 
-def publish_locked(bridge, context, workspace, paths, options: dict, proposal) -> dict:
+def publish_locked(bridge, context, workspace, paths, options: dict, proposal, *, persistent_preview=True) -> dict:
     history, store = workspace.history, workspace.store
     source_name = options.get("source") or options.get("revision", "HEAD")
     source = history.resolve(source_name, workspace.state["head"])
@@ -75,7 +77,10 @@ def publish_locked(bridge, context, workspace, paths, options: dict, proposal) -
             preview["merge_id"] = None
             preview["resolve_with"] = dict(action="push", paths=paths, options=dict(options, dry_run=False),
                                            note="a real push opens the merge session whose merge_id resolve/continue take")
-        return create(workspace, "push", paths, options, preview)
+        if persistent_preview:
+            return create(workspace, "push", paths, options, preview)
+        preview.pop("resolve_with", None)
+        return dict(preview, action="apply", status="preview", dry_run=True, applied=0)
     conflict_report = None
     if merged["conflicts"]:
         conflict_report = Sessions(workspace).save(prepared.draft)

@@ -7,6 +7,7 @@
 #include "Geometry/NexusGeometry.h"
 #include "Diagnostics/Runtime/Validation/NexusRuntimeSmoke.h"
 #include "Safety/Isolation/NexusSafetyBaseline.h"
+#include "MovieRender/NexusMovieRender.h"
 
 namespace UeNodeNexusBridge
 {
@@ -20,6 +21,17 @@ void RegisterCoreOp(const TCHAR* Operation, FBridgeOperationHandler Handler)
 
 void RegisterCoreOperations()
 {
+    RegisterCoreOp(TEXT("movie_render_queue_get"), MovieRender::Queue);
+    RegisterCoreOp(TEXT("movie_render_queue_load"), MovieRender::Queue);
+    RegisterCoreOp(TEXT("movie_render_queue_save"), MovieRender::Queue);
+    RegisterCoreOp(TEXT("movie_render_job_set"), MovieRender::Job);
+    RegisterCoreOp(TEXT("movie_render_job_delete"), MovieRender::Job);
+    RegisterCoreOp(TEXT("movie_render_settings_get"), MovieRender::Settings);
+    RegisterCoreOp(TEXT("movie_render_settings_set"), MovieRender::Settings);
+    RegisterCoreOp(TEXT("movie_render_start"), MovieRender::Start);
+    RegisterCoreOp(TEXT("movie_render_status"), MovieRender::Status);
+    RegisterCoreOp(TEXT("movie_render_cancel"), MovieRender::Cancel);
+    RegisterCoreOp(TEXT("bridge_batch_execute"), HandleBridgeBatchExecute);
     RegisterCoreOp(TEXT("mesh_geometry_get"), HandleMeshGeometryGet);
     RegisterCoreOp(TEXT("runtime_smoke_start"), RuntimeSmoke::Start);
     RegisterCoreOp(TEXT("runtime_smoke_status"), RuntimeSmoke::Status);
@@ -51,6 +63,12 @@ void RegisterCoreOperations()
     RegisterCoreOp(TEXT("level_actors_list"), HandleLevelActorsList);
     RegisterCoreOp(TEXT("level_actor_get"), HandleLevelActorGet);
     RegisterCoreOp(TEXT("level_actor_spawn"), HandleLevelActorSpawn);
+    RegisterCoreOp(TEXT("level_actors_spawn_batch"), HandleLevelActorsSpawnBatch);
+    RegisterCoreOp(TEXT("level_actors_transform_set"), HandleLevelActorsTransformSet);
+    RegisterCoreOp(TEXT("level_actors_properties_set"), HandleLevelActorsPropertiesSet);
+    RegisterCoreOp(TEXT("level_snapshot_manifest"), HandleLevelSnapshotManifest);
+    RegisterCoreOp(TEXT("landscape_height_region_get"), HandleLandscapeHeightRegionGet);
+    RegisterCoreOp(TEXT("landscape_height_region_set"), HandleLandscapeHeightRegionSet);
     RegisterCoreOp(TEXT("level_actor_delete"), HandleLevelActorDelete);
     RegisterCoreOp(TEXT("level_actor_transform_get"), HandleLevelActorTransformGet);
     RegisterCoreOp(TEXT("level_actor_transform_set"), HandleLevelActorTransformSet);

@@ -8,7 +8,10 @@ class UClass;
 
 namespace UeNodeNexusBridge::Transcode
 {
-TSharedPtr<FJsonObject> SchemaEnvironment();
+TSharedPtr<FJsonObject> SchemaEnvironment(FString* OutKey = nullptr);
+void StartSchemaIdentity();
+void StopSchemaIdentity();
+void InvalidateSchemaIdentity();
 void AddClassMetadata(UClass* Class, const TSharedPtr<FJsonObject>& Record);
 void AddPropertyMetadata(FProperty* Property, const TSharedPtr<FJsonObject>& Record, const UClass* OwnerClass = nullptr);
 // Blueprint-callable and BlueprintEvent functions, with ``callable`` / ``event`` flags.

@@ -207,7 +207,7 @@ def node_params_set(
     params: dict[str, Any],
     graph_name: str | None = None,
     graph_kind: Literal["material", "material_function", "blueprint", "auto"] = "auto",
-    dry_run: bool = True,
+    dry_run: bool = False,
     compile_after: bool = True,
 ) -> dict[str, Any]:
     """Set typed node parameters, then return UE-side validation and compile diagnostics."""

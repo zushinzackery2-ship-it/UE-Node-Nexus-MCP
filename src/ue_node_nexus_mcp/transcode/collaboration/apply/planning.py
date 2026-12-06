@@ -247,8 +247,11 @@ def preflight(workspace, merged: dict, observation: dict, assets: list[str], opt
 
 
 def preflight_candidates(workspace, merged, observation, assets, options):
+    from ....hlsl.ownership import publication_conflict
+
     candidate, current = workspace.history.entries(merged["candidate"]), workspace.history.entries(merged.get("theirs", observation["commit"]))
     ours = workspace.history.entries(merged["ours"]) if merged.get("ours") else dict()
+    base = workspace.history.entries(merged["base"]) if merged.get("base") else dict()
     units, errors, documents = dict(), dict(), dict()
     conflicted = set(item["asset"] for item in merged["conflicts"])
     for asset in assets:
@@ -256,6 +259,10 @@ def preflight_candidates(workspace, merged, observation, assets, options):
             errors[asset] = dict(code="conflict", message="resolve the semantic conflicts")
             continue
         if asset not in candidate and asset not in current:
+            continue
+        conflict = publication_conflict(workspace, asset, ours.get(asset), base.get(asset), current.get(asset), candidate.get(asset))
+        if conflict:
+            errors[asset] = conflict
             continue
         unchanged = settled(asset, observation["raw"].get(asset), candidate, current, ours)
         if unchanged is not None:

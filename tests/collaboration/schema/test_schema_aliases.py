@@ -64,8 +64,9 @@ def test_catalogs_published_before_the_alias_fix_resolve_through_the_entry_path(
     """An already-published catalog carries no real class name; the entry path supplies it."""
     directory = tmp_path / ".nexus" / "schema" / "key"
     path = "/Script/Niagara.NiagaraComponent"
-    publish(directory, "key", dict(component={path: dict(path=path, props=dict())}))
-    manifest = json.loads((directory / "key.json").read_text(encoding="utf-8"))
+    manifest = publish(directory, "key", dict(component={path: dict(path=path, props=dict())}))
+    manifest = dict(manifest, format=3, tables=dict(manifest["tables"]))
+    manifest.pop("family_shards")
     manifest["tables"]["component"][path]["aliases"] = [path, "Component"]
     (directory / "key.json").write_text(json.dumps(manifest), encoding="utf-8")
 

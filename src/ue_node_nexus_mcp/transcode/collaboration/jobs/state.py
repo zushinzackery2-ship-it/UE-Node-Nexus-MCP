@@ -77,7 +77,7 @@ def timed(stage, store=None, identifier=None):
 
 
 def checkpoint(stage=None, asset=None, completed=False, schema_progress=None, validation_progress=None,
-               planned_assets=None, refresh_assets=None):
+               planned_assets=None, refresh_assets=None, workspace_id=None, source_commit=None):
     context = _job.get()
     if context is None:
         return
@@ -88,6 +88,10 @@ def checkpoint(stage=None, asset=None, completed=False, schema_progress=None, va
     changes.update(observation_fields())
     if stage:
         changes["stage"] = stage
+    if workspace_id is not None:
+        changes["workspace_id"] = workspace_id
+    if source_commit is not None:
+        changes["source_commit"] = source_commit
     if planned_assets is not None:
         changes["planned_assets"] = list(dict.fromkeys(planned_assets))
     refresh = dict(record.get("pending_refresh", {}))

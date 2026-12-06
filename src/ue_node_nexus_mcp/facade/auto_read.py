@@ -33,7 +33,7 @@ def execute_auto_read(requested_path: str, query_payload: dict[str, Any], read_f
     class_path = str(asset_data.get("asset_class_path") or asset_data.get("class_path") or "")
 
     route_target, operation, operation_payload = _route_for_class(class_path, resolved_asset_path, query_payload, read_format)
-    result_response = execute_operation(operation, operation_payload)
+    result_response = asset_response if operation == "asset_get" else execute_operation(operation, operation_payload)
     wrapped_response = {
         **result_response,
         "data": {

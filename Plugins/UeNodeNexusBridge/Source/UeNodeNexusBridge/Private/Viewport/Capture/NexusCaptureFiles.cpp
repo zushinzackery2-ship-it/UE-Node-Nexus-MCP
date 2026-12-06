@@ -1,16 +1,51 @@
 #include "NexusCapture.h"
 
 #include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
 #include "Misc/FileHelper.h"
+#include "Misc/DateTime.h"
 #include "Misc/Guid.h"
+#include "Misc/Paths.h"
 #include "Misc/SecureHash.h"
 #include "Modules/ModuleManager.h"
+#include "NexusLifecycle.h"
 #include "UeNodeNexusBridgeJson.h"
 
 namespace UeNodeNexusBridge::Capture
 {
+TSharedRef<FJsonObject> MakeReceipt(const FString& RequestId, const FString& Name, const FString& Target, bool bDryRun)
+{
+    const FString Id = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir() / (Name + TEXT("_") + Id + TEXT(".png")));
+    auto Receipt = MakeShared<FJsonObject>();
+    Receipt->SetNumberField(TEXT("capture_protocol"), 1);
+    Receipt->SetStringField(TEXT("capture_id"), Id);
+    Receipt->SetStringField(TEXT("request_id"), RequestId);
+    Receipt->SetStringField(TEXT("file_path"), Path);
+    Receipt->SetStringField(TEXT("receipt_path"), Path + TEXT(".capture.json"));
+    Receipt->SetStringField(TEXT("target"), Target);
+    Receipt->SetStringField(TEXT("state"), bDryRun ? TEXT("preview") : TEXT("queued"));
+    Receipt->SetStringField(TEXT("started_at"), FDateTime::UtcNow().ToIso8601());
+    Receipt->SetNumberField(TEXT("producer_pid"), FPlatformProcess::GetCurrentProcessId());
+    auto Producer = MakeShared<FJsonObject>();
+    const auto Identity = NexusLifecycle::Snapshot();
+    const TCHAR* ProducerFields[] = {TEXT("pid"), TEXT("process_created"), TEXT("executable")};
+    for (const TCHAR* Key : ProducerFields)
+    {
+        if (const auto* Value = Identity->Values.Find(Key))
+        {
+            Producer->SetField(Key, *Value);
+        }
+    }
+    Receipt->SetObjectField(TEXT("producer"), Producer);
+    Receipt->SetBoolField(TEXT("dry_run"), bDryRun);
+    Receipt->SetBoolField(TEXT("requested"), !bDryRun);
+    Receipt->SetBoolField(TEXT("exists"), false);
+    return Receipt;
+}
+
 bool WriteReceipt(const TSharedPtr<FJsonObject>& Receipt)
 {
     const FString Path = Receipt->GetStringField(TEXT("receipt_path"));

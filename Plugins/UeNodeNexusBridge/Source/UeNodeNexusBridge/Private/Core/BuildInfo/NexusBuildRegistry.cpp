@@ -10,10 +10,12 @@
 namespace UeNodeNexusBridge
 {
 static TMap<FName, FBridgeBuildIdentity> GIdentities;
+static TSharedPtr<FJsonObject> GBuildSnapshot;
 
 void RegisterBuildIdentity(FName Module, const FBridgeBuildIdentity& Identity)
 {
     GIdentities.Add(Module, Identity);
+    GBuildSnapshot.Reset();
     UE_LOG(LogTemp, Display, TEXT("Nexus phase=module_identity module=%s version=%s commit=%s dirty=%d fingerprint=%s contract=%d"),
         *Module.ToString(), *Identity.Version, *Identity.SourceCommit, Identity.bSourceDirty,
         *Identity.SourceFingerprint, Identity.ContractVersion);
@@ -22,6 +24,7 @@ void RegisterBuildIdentity(FName Module, const FBridgeBuildIdentity& Identity)
 void UnregisterBuildIdentity(FName Module)
 {
     GIdentities.Remove(Module);
+    GBuildSnapshot.Reset();
 }
 
 static FString ModuleBuildId(const FString& ModuleFile)
@@ -40,6 +43,10 @@ static FString ModuleBuildId(const FString& ModuleFile)
 
 TSharedPtr<FJsonObject> BridgeBuildIdentities()
 {
+    if (GBuildSnapshot.IsValid())
+    {
+        return GBuildSnapshot;
+    }
     TSharedPtr<FJsonObject> Modules = MakeShared<FJsonObject>();
     Modules->SetObjectField(TEXT("UeNodeNexusGuard"), NexusLifecycle::BuildIdentity());
     TArray<FName> Names;
@@ -61,6 +68,7 @@ TSharedPtr<FJsonObject> BridgeBuildIdentities()
         Row->SetBoolField(TEXT("loaded"), FModuleManager::Get().IsModuleLoaded(Name));
         Modules->SetObjectField(Name.ToString(), Row);
     }
-    return Modules;
+    GBuildSnapshot = Modules;
+    return GBuildSnapshot;
 }
 }

@@ -7,7 +7,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read current editor level identity."
     },
     {
@@ -47,8 +47,38 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "List actors in the current editor level."
+    },
+    {
+      "name": "level_actors_spawn_batch",
+      "kind": "write",
+      "group": "level",
+      "risk": "low",
+      "hidden": false,
+      "local": false,
+      "default_response": "full",
+      "summary": "Spawn several actors in the current level in one editor transaction."
+    },
+    {
+      "name": "level_actors_transform_set",
+      "kind": "write",
+      "group": "level",
+      "risk": "low",
+      "hidden": false,
+      "local": false,
+      "default_response": "full",
+      "summary": "Set transforms on several loaded actors in one editor transaction."
+    },
+    {
+      "name": "level_actors_properties_set",
+      "kind": "write",
+      "group": "level",
+      "risk": "low",
+      "hidden": false,
+      "local": false,
+      "default_response": "full",
+      "summary": "Set reflected properties on several loaded actors or their components in one editor transaction."
     },
     {
       "name": "level_actor_get",
@@ -57,7 +87,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read one level actor."
     },
     {
@@ -67,7 +97,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read one level actor transform."
     },
     {
@@ -87,7 +117,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read selected UObject properties."
     },
     {
@@ -117,7 +147,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read component material slots."
     },
     {

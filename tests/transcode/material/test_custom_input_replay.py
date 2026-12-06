@@ -64,6 +64,16 @@ def test_input_name_only_accepts_native_struct_expansion(tmp_path):
     assert actual_snapshot(workspace, record)["raw"]["graph"]["links"]
 
 
+@pytest.mark.parametrize("authored", ['((InputName="Gain"))', '((InputName="Gain",Input=()))'])
+def test_link_derived_mask_is_not_an_omitted_author_assignment(tmp_path, monkeypatch, authored):
+    contract = deepcopy(INPUTS)
+    contract["element"]["fields"]["Input"].update(
+        path="/Script/Engine.ExpressionInput", default="(Expression=None,OutputIndex=0,Mask=0,MaskR=0)")
+    monkeypatch.setitem(globals(), "INPUTS", contract)
+    workspace, record = receipt(tmp_path, authored, inputs(Mask="1", MaskR="1"))
+    assert actual_snapshot(workspace, record)["raw"]["graph"]["links"]
+
+
 @pytest.mark.parametrize("native", [inputs(Mask="1"), inputs(OutputIndex="1"),
                                    inputs().replace('"Gain"', '"Wrong"'),
                                    "(" + inputs()[1:-1] + "," + inputs()[1:-1] + ")"])

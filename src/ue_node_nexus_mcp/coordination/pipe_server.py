@@ -117,11 +117,15 @@ class PipeServer:
 
     def _serve(self, win, api, pipe) -> None:
         transport = named_pipe_transport
+        event = win.CreateEventW(None, True, False, None)
+        if not event:
+            LOG.error("control connection could not create its overlapped I/O event")
+            return
         try:
-            length = struct.unpack("<I", transport._read_exact(win, pipe, 4, 2000))[0]
+            length = struct.unpack("<I", transport._read_exact(win, pipe, event, 4, 2000))[0]
             if not 0 < length <= MAX_CONTROL_BYTES:
                 return
-            request = decode_body(transport._read_exact(win, pipe, length, 2000))
+            request = decode_body(transport._read_exact(win, pipe, event, length, 2000))
             pid = win.wintypes.ULONG()
             if not api.GetNamedPipeClientProcessId(pipe, win.ctypes.byref(pid)):
                 raise win.ctypes.WinError(win.ctypes.get_last_error())
@@ -129,11 +133,13 @@ class PipeServer:
             frame = encode_frame(response)
             if len(frame) > MAX_CONTROL_BYTES:
                 frame = encode_frame(dict(ok=False, error=dict(code="control_response_too_large", message="narrow the query")))
-            transport._write_all(win, pipe, frame, 2000)
+            transport._write_all(win, pipe, event, frame, 2000)
             # Wait for client EOF after it has consumed the response, bounded on shutdown.
             try:
-                transport._read_exact(win, pipe, 1, 1000)
+                transport._read_exact(win, pipe, event, 1, 1000)
             except BridgeError:
                 pass
         except (BridgeError, OSError, ValueError):
             LOG.debug("control connection ended", exc_info=True)
+        finally:
+            win.CloseHandle(event)

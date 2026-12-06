@@ -30,7 +30,7 @@ def schema():
     properties = dict(LightingChannels=dict(type="FLightingChannels", default=CHANNELS, value_schema=CONTRACT),
                       BoxExtent=dict(type="FVector", default="(X=32,Y=32,Z=32)"))
     info = ClassInfo(name="BoxComponent", path="/Script/Engine.BoxComponent", props=properties)
-    return SimpleNamespace(key="components", info=lambda: dict(),
+    return SimpleNamespace(key="components", info=lambda: dict(), tables=lambda: dict(),
                            resolve_class=lambda family, name, **kwargs: info if family == "component" else None)
 
 
@@ -85,7 +85,7 @@ def test_inherited_camera_default_uses_live_binding_precision():
     properties = dict(AspectRatio=dict(type="float", default="1.777778"),
                       CurrentFocalLength=dict(type="float", default="35"))
     info = ClassInfo(name="CineCameraComponent", path="/Script/CinematicCamera.CineCameraComponent", props=properties)
-    catalog = SimpleNamespace(key="camera", info=lambda: {},
+    catalog = SimpleNamespace(key="camera", info=lambda: {}, tables=lambda: {},
         resolve_class=lambda family, name, **kwargs: info if family == "component" else None)
     text = ("nexus: 1\nasset: /Game/Camera\nclass: Blueprint\n\n[components]\n"
             "CameraComponent : @inherited(CineCameraComponent) { CurrentFocalLength=24.35761 }\n")

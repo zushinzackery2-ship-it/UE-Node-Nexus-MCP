@@ -21,11 +21,11 @@ def bind(store, snapshot: dict, schema) -> dict:
     used = dict(schema.used)
     schema.used = {**session, **used}
     entries, objects = [], []
-    manifest = schema.info()
+    tables = schema.tables()
     # A binding is a set of pinned facts. Sorting keeps the snapshot identical
     # whichever traversal order discovered them, so equal states stay equal.
     for (family, name), entry_hash in sorted(used.items()):
-        entry = manifest.get("tables", dict()).get(family, dict()).get(name)
+        entry = tables.get(family, {}).get(name)
         if entry:
             record = read_entry(schema, family, name, entry)
             objects.append(store.objects.put("schema", record))

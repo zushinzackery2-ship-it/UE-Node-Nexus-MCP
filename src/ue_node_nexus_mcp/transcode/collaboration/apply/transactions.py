@@ -58,6 +58,7 @@ def request(workspace, item: dict, source: str, candidate: str, target: str, obs
         operation = "scene_apply"
     record = dict(id=identifier, workspace_id=workspace.state["id"], asset=item["asset"], kind=item["kind"], phase="prepared",
                   source=source, candidate=candidate, target=target, request=payload, operation=operation,
+                  interface_changed=bool(item.get("interface_changed")),
                   request_digest=digest(payload), generation=0, response=None, consume=consume,
                   job_id=current_id(), requested_at=time.time())
     save(workspace, record)
@@ -147,15 +148,23 @@ def execute(bridge, workspace, record: dict) -> dict:
     return record
 
 
-def adopt(observation: dict, record: dict, published: str, history) -> None:
+def adopt(observation: dict, record: dict, published: str, history, units: dict | None = None) -> None:
     """Fold a committed receipt into the running observation of a publication.
 
-    The receipt is the only state known to be current afterwards: compiling the
-    asset may have reinstanced objects inside any package built from its class.
+    Invalidate measured states affected by native recompilation. Revision
+    evidence for independent assets remains usable within this publication.
     """
     raw = record["receipt"]["after"]
     observation.update(commit=published, tree=history.commit(published)["tree"])
-    observation["current"] = set((record["asset"],))
+    asset, kind = record["asset"], record["kind"]
+    affected = {asset}
+    if kind in ("blueprint", "material_function", "scene") or record.get("interface_changed") or raw.get("exists") is False:
+        affected = invalidated_observations(observation, units or {}, asset, kind)
+    # Compiling this asset may rebuild a package it read. Retain independent
+    # observations while rechecking any of those dependencies a later unit uses.
+    affected.update(entry["asset_path"] for entry in record["request"].get("read_set", ()))
+    observation["current"].difference_update(affected)
+    observation["current"].add(asset)
     if raw.get("exists") is False:
         observation["raw"].pop(record["asset"], None)
         observation["revisions"].pop(record["asset"], None)
@@ -163,6 +172,25 @@ def adopt(observation: dict, record: dict, published: str, history) -> None:
         observation["raw"][record["asset"]] = raw
         observation["revisions"][record["asset"]] = dict(revision=raw["live_revision"], editor_epoch=raw["editor_epoch"], dirty=raw.get("dirty", False),
                                                        saved_hash=raw.get("saved_hash", ""), content_revision=raw.get("content_revision"))
+
+
+def invalidated_observations(observation, units, asset, kind):
+    affected = {asset}
+    if kind == "scene":
+        return set(observation["current"])
+    pending = [asset]
+    while pending:
+        source = pending.pop()
+        for candidate, unit in units.items():
+            if candidate not in affected and source in unit.get("dependencies", ()):
+                affected.add(candidate)
+                pending.append(candidate)
+    # A Blueprint compile can reinstance unloaded inheritance relationships.
+    # Unplanned measurements have no complete dependency set for this batch.
+    affected.update(candidate for candidate in observation["current"] if candidate not in units)
+    if kind == "blueprint":
+        affected.update(candidate for candidate, unit in units.items() if unit.get("kind") == "blueprint")
+    return affected
 
 
 def diagnostics(response: dict, receipt) -> list:

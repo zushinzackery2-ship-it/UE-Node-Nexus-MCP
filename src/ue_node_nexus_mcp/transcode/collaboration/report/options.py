@@ -6,7 +6,9 @@ import math
 READ_ACTIONS: set[str] = set(("status", "workspaces", "diff", "log", "show", "blame", "reflog", "lint", "schema"))
 COMMON = set(("workspace_id", "project", "agent_id", "dry_run", "proposal_id"))
 OPTIONS: dict[str, set[str]] = dict(
-    checkout=set(("revision", "branch", "scene", "include_stubs")),
+    hlsl=set(("source_text", "entry")),
+    checkout=set(("revision", "branch", "scene", "include_stubs", "reuse")),
+    apply=set(("message", "compile", "save", "allow_delete", "delete", "stop_on_error", "force", "safety_allow_low_memory", "isolation")),
     workspaces=set(), status=set(("include_clean", "discover")),
     fetch=set(("discover", "include_stubs", "scene")),
     stage=set(("delete", "allow_delete")), unstage=set(),
@@ -31,7 +33,7 @@ OPTIONS: dict[str, set[str]] = dict(
 )
 OPTIONS["cherry-pick"] = set(OPTIONS["revert"])
 OPTIONS["continue"] = set(("merge_id", "rebase_id", "message", "allow_delete", "compile", "save", "stop_on_error", "force", "safety_allow_low_memory", "isolation"))
-BACKGROUND_ACTIONS = frozenset(("checkout", "fetch", "pull", "push", "continue", "recover", "status", "lint", "schema"))
+BACKGROUND_ACTIONS = frozenset(("checkout", "fetch", "pull", "push", "apply", "continue", "recover", "status", "lint", "schema"))
 JOB_ACTIONS = frozenset(("job_status", "job_result", "job_cancel"))
 TRANSPORT_KEYS = frozenset(("background", "wait_seconds", "deadline_seconds", "idempotency_key"))
 for action in BACKGROUND_ACTIONS:
@@ -41,7 +43,7 @@ for action in JOB_ACTIONS:
 OPTIONS["job_status"].update(("after_revision", "wait_seconds"))
 READ_ACTIONS.update(("job_status", "job_result"))
 ACTIONS = tuple(OPTIONS)
-BOOL_KEYS = set(("dry_run", "all", "delete", "allow_delete", "include_clean", "discover", "include_stubs", "compile", "save", "stop_on_error", "refresh", "details", "restore", "preserve_current", "background", "safety_allow_low_memory", "pull_all", "auto_export", "refresh_schema"))
+BOOL_KEYS = set(("dry_run", "all", "delete", "allow_delete", "include_clean", "discover", "include_stubs", "compile", "save", "stop_on_error", "refresh", "details", "restore", "preserve_current", "background", "safety_allow_low_memory", "pull_all", "auto_export", "refresh_schema", "reuse"))
 STRING_LIST_KEYS = set(("conflict_ids",))
 
 

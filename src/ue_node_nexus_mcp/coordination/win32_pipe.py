@@ -54,6 +54,10 @@ class _Win32:
         self.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
         self.CreateEventW.restype = wintypes.HANDLE
 
+        self.ResetEvent = k.ResetEvent
+        self.ResetEvent.argtypes = [wintypes.HANDLE]
+        self.ResetEvent.restype = wintypes.BOOL
+
         self.ReadFile = k.ReadFile
         self.ReadFile.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
         self.ReadFile.restype = wintypes.BOOL

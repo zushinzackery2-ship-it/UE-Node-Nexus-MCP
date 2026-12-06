@@ -21,7 +21,7 @@ def install(use_bridge):
 
 def test_summary_prioritizes_captured_errors(all_features, use_bridge):
     install(use_bridge)
-    data = ue_read(target="diagnostics")["data"]
+    data = ue_execute("diagnostics_get", {})["data"]
     assert data["error_count"] == 303
     assert [item["severity"] for item in data["items"]] == ["error"] * 3
     assert sorted(item["occurrence_count"] for item in data["items"]) == [2, 4, 297]
@@ -31,6 +31,9 @@ def test_auto_outer_response_preserves_runtime_evidence(all_features, use_bridge
     install(use_bridge)
     result = ue_read(target="auto", asset_path=ASSET)
     assert result["ok"]
+    assert result["data"]["result"]["value"] == "read"
+    assert result["data"]["route_target"] == "blueprint"
+    assert "artifact" not in result["data"]
     assert result["data"]["runtime_diagnostics"]["error_count"] == 303
     assert result["data"]["runtime_diagnostics"]["status"] == "failed"
     assert "remaining_errors" not in result
@@ -80,7 +83,10 @@ def test_empty_delta_does_not_clear_cumulative_failure(all_features, use_bridge)
     assert data["runtime_diagnostics"]["next_read"]["args"]["query"]["session_id"] == notice()["session_id"]
 
 
-def test_artifact_page_carries_original_notice(all_features, use_bridge):
+def test_artifact_page_carries_original_notice(all_features, use_bridge, monkeypatch):
+    from ue_node_nexus_mcp.facade import response as facade_response
+
+    monkeypatch.setattr(facade_response, "LARGE_RESPONSE_INLINE_BYTE_LIMIT", 256)
     install(use_bridge)
     result = ue_read(target="auto", asset_path=ASSET)
     identifier = result["data"]["artifact"]["id"]
@@ -114,4 +120,4 @@ def test_native_sample_truncation_is_preserved(all_features, use_bridge):
     value["samples"] = [dict(severity="error", message="bounded native sample", sample_truncated=True)]
     use_bridge(RoutingBridge(dict(project_context_get=dict(ok=True, data=dict(), runtime_diagnostics=value))))
     result = ue_execute("project_context_get", dict())
-    assert result["data"]["runtime_diagnostics"]["samples"][0]["text_truncated"]
+    assert result["runtime_diagnostics"]["samples"][0]["text_truncated"]

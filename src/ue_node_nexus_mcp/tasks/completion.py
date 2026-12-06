@@ -34,10 +34,18 @@ def complete(record, owner, cancelled=False):
             outcome.result = finalize(dict(ok=False, error=outcome.error, operation_result=record.result),
                                       record.operation, record.diagnostic_snapshot.get("runtime_diagnostics"))
             outcome.diagnostic_snapshot = stored_fields(destination(outcome.result))
+    outcome.finished_at = time.time()
+    if record.receipt:
+        try:
+            record.receipt.finish(outcome)
+        except Exception as exc:
+            LOG.exception("task_receipt_failed task_id=%s operation=%s", record.task_id, record.operation)
+            outcome.status = "failed"
+            outcome.error = dict(code="task_receipt_failed", message=str(exc))
     with owner._lock:
         record.status = outcome.status
         record.error, record.result = outcome.error, outcome.result
         record.diagnostic_snapshot = outcome.diagnostic_snapshot
-        record.finished_at = time.time()
+        record.finished_at = outcome.finished_at
         record.done.set()
     owner._prune_finished()

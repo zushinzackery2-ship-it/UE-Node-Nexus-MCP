@@ -21,6 +21,8 @@
 > **运行环境与边界**  
 > 当前已验证平台为 Windows x64、Unreal Engine 5.8 与 Python 3.11+。MCP 服务与编辑器通过本机命名管道通信，原生插件需要与目标引擎版本匹配构建。
 
+当前发行版为 [v0.7.0-ue5.8](https://github.com/zushinzackery2-ship-it/UE-Node-Nexus-MCP/releases/tag/v0.7.0-ue5.8)，包含配套 Python Wheel、UE 5.8.4 插件与 Agent Skill；更新内容见 [发行说明](release/v0.7.0.md)。
+
 ## 为什么引入本地文本层
 
 材质、蓝图、Niagara 等 Unreal 资产往往包含成百上千个节点与引脚。逐节点通过 MCP 读写会让大段 JSON 反复涌入模型上下文，单次改动也可能拆成几十次工具调用。
@@ -44,11 +46,14 @@ Unreal Editor (UeNodeNexusGuard + UeNodeNexusBridge + UeNodeNexusVfxBridge)
 | 功能 | 说明 |
 |:-----|:-----|
 | **文本资产镜像** | Material、MaterialFunction、MaterialInstance、Blueprint、Niagara System 与属性型资产的导出、校验、差异计划与批量提交 |
+| **HLSL 材质节点生成** | 将受支持的 HLSL 转为可编辑的 MaterialFunction 原生节点，提供多输出、稳定节点身份、布局保留与手改冲突诊断 |
 | **场景镜像** | 当前世界已加载 Actor、蓝图 Actor、ISM/HISM 的稳定身份导出、文本编辑与批量实例操作 |
 | **多 Agent 协作** | 独立工作区（checkout / commit / push）、本地版本历史（branch / tag / diff / revert / stash / rebase）、三方语义合并与失败恢复 |
 | **统一 Schema 目录** | 基于当前 UE、插件与工程反射生成的参数与函数目录，校验器与模型共用同一份定义 |
 | **共享编辑器管理** | 跨工作区复用同一 `.uproject` 的编辑器实例，提供启动仲裁、阻塞对话框观测、租约回收与安全退出保护 |
 | **资产与关卡操作** | 资产索引、依赖与引用查询、创建/复制/移动/删除与 redirector 修复；Actor、组件、材质槽、Landscape、视口相机与截图 |
+| **地形与关卡快照** | 按编辑层和顶点区域读写 Landscape 高度；从磁盘已保存版本导出 full / overlay 关卡快照与依赖回执 |
+| **Movie Render Queue** | 管理已有序列的渲染队列、任务与镜头，配置原生输出/质量设置和已有 Graph 预设，启动、取消并查询进度与成片文件 |
 | **VFX 支持** | Niagara 发射器、模块栈、Simulation Stage / Event Handler、DynamicInput 表达式、渲染器与用户参数编辑，Cascade 系统摘要（由可选插件提供） |
 | **编译与诊断** | Blueprint / AnimBlueprint / 材质编译诊断、PIE / 脚本 / RHI 结构化错误采集、主视口像素与 GPU 探针及独立隔离验证 |
 
@@ -56,17 +61,17 @@ Unreal Editor (UeNodeNexusGuard + UeNodeNexusBridge + UeNodeNexusVfxBridge)
 
 ## 核心 API
 
-MCP 服务对外仅暴露 7 个薄门面工具，内部 150+ 项操作通过注册表按需发现与调用：
+MCP 服务对外暴露 7 个薄门面工具，内部操作通过注册表按需发现与调用：
 
 | 分类 | API | 说明 |
 |:-----|:----|:-----|
 | **发现与校验** | `ue_context_get()` | 查看当前项目绑定、已启用能力组与可用编辑器实例 |
 | **发现与校验** | `ue_capability_get()` | 查询操作索引、请求 schema 或 payload 示例 |
 | **发现与校验** | `ue_plan_validate()` | 在执行前校验单条或批量操作的参数与执行计划 |
-| **读取与追踪** | `ue_read()` | 读取资产、图、关卡、Niagara 与诊断信息；大结果返回 artifact 分页句柄 |
+| **读取与追踪** | `ue_read()` | 读取资产、图、关卡、Niagara 与诊断信息；48 KiB 内直接返回数据，大结果提供 artifact 分页 |
 | **读取与追踪** | `ue_diff_get()` | 按 diff token 分页读取操作前后的状态变化 |
-| **执行** | `ue_execute()` | 执行类型化操作（实例管理、资产管理、关卡操作、编译保存、截图与批处理） |
-| **文本协作** | `ue_sync()` | 管理 `.nexus` 工作区、schema 刷新、本地历史、合并、发布与事务恢复 |
+| **执行** | `ue_execute()` | 执行类型化操作；批处理支持最多100步和前序结果引用，后台任务提供跨进程持久回执 |
+| **文本协作** | `ue_sync()` | 管理 `.nexus` 工作区、schema、本地历史与恢复；`apply` 一步发布，`hlsl` 生成材质函数节点 |
 
 ### 基本工作流
 
@@ -78,8 +83,7 @@ ue_execute("bridge_instance_ensure", {"mode": "reuse_or_start", "dry_run": false
 # 2. 检出文本工作区，直接编辑返回的 .nexus 文件后校验并发布
 ue_sync("checkout", paths=["/Game/Materials"], options={"agent_id": "A", "dry_run": false})
 ue_sync("lint", options={"workspace_id": "<id>"})
-ue_sync("commit", options={"workspace_id": "<id>", "all": true, "message": "Adjust material", "dry_run": false})
-ue_sync("push", options={"workspace_id": "<id>", "dry_run": false})
+ue_sync("apply", paths=["/Game/Materials"], options={"workspace_id": "<id>", "message": "Adjust material"})
 
 # 3. 任务结束释放会话租约
 ue_execute("bridge_instance_release", {})
@@ -95,6 +99,8 @@ ue_execute("bridge_instance_release", {})
 | **共享编辑器与生命周期管理** | [instances.md](src/ue_node_nexus_mcp/guides/instances.md) |
 | **编译、PIE 与隔离验证诊断** | [diagnostics_repair.md](src/ue_node_nexus_mcp/guides/diagnostics_repair.md) |
 | **主视口探针与截图契约** | [viewport_diagnostics.md](src/ue_node_nexus_mcp/guides/viewport_diagnostics.md) |
+| **HLSL 转材质函数节点** | [hlsl_nodes.md](src/ue_node_nexus_mcp/guides/hlsl_nodes.md) |
+| **Movie Render Queue** | [movie_render.md](src/ue_node_nexus_mcp/guides/movie_render.md) |
 | **本地镜像与存储清理** | [storage.md](src/ue_node_nexus_mcp/guides/storage.md) |
 
 ---
@@ -200,6 +206,8 @@ UE-Node-Nexus-MCP/
 | **构造脚本** | Construction Script 生成的组件与实例数组按只读边界导出，常规可编辑组件覆盖正常应用 |
 | **Blueprint** | `ParentClass` 仅在新建时指定；继承组件属性、宏、委托与接口存在只读边界 |
 | **Niagara** | 支持发射器、模块栈、Simulation Stage / Event Handler 与基于脚本资产的 `@dynamic` 表达式；独立 Emitter 资产、Scratch Pad 与自定义 HLSL 按只读保留 |
+| **HLSL 节点生成** | 目标为 MaterialFunction；受支持语法与数值/采样语义见专用指南，不支持的构造返回源码位置诊断 |
+| **Movie Render Queue** | 渲染已有 Level Sequence，使用本地 PIE 执行器及传统设置或已有 Graph 预设；Sequencer 轨道创作与 Graph 节点编辑另行扩展 |
 | **不透明节点** | `@opaque` 节点支持保留、移动、删除与连线，内部专有数据保持原样 |
 | **批次粒度** | 每个资产使用独立编辑器事务；多资产批量提交按返回诊断与状态逐项确认 |
 | **版本库范围** | 支持同机多 MCP 进程共享本地版本库；远程推送与 Git CLI 互操作另行规划 |

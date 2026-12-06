@@ -80,4 +80,4 @@ def covers_events(lock) -> bool:
 
 
 def covers_calls(lock) -> bool:
-    return "callable_functions" in lock.info().get("tables", dict())
+    return "callable_functions" in lock.tables()

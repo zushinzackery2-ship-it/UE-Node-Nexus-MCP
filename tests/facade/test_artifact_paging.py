@@ -12,7 +12,8 @@ import pytest
 
 from ue_node_nexus_mcp.facade import artifact as facade_artifact
 from ue_node_nexus_mcp.facade.state import facade_state
-from ue_node_nexus_mcp.server import ue_read
+from ue_node_nexus_mcp.server import ue_execute, ue_read
+from tests.support.bridges import RoutingBridge
 
 
 @pytest.fixture
@@ -129,3 +130,25 @@ def test_non_ascii_content_is_escaped_so_a_byte_cursor_never_splits_a_character(
         cursor = chunk["next_cursor"]
     assert text.isascii()
     assert json.loads(text) == payload
+
+
+@pytest.mark.parametrize("length, paged", [(12000, False), (17000, True)])
+def test_high_frequency_reads_use_the_48_kib_utf8_budget(all_features, use_bridge, length, paged):
+    asset_path = "/Game/A.A"
+    source = dict(asset_path=asset_path, properties={"description": "猫" * length})
+    use_bridge(RoutingBridge(dict(asset_get=dict(ok=True, data=source))))
+    responses = [
+        ue_read(target="asset", asset_path=asset_path),
+        ue_execute("asset_get", dict(asset_path=asset_path)),
+    ]
+    for response in responses:
+        assert response["ok"]
+        data = response["data"]
+        if not paged:
+            assert data["properties"] == source["properties"]
+            assert "artifact" not in data
+            continue
+        assert data["inline_limit_bytes"] == 48 * 1024
+        assert f"asset_path={asset_path}" in data["summary"]
+        assert "properties=1" in data["summary"]
+        assert data["next_read"]["args"]["query"]["artifact_id"] == data["artifact"]["id"]

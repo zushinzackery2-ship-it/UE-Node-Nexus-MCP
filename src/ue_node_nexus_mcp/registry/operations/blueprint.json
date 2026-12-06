@@ -7,7 +7,7 @@
       "risk": "low",
       "hidden": true,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read Blueprint variables, defaults, and components."
     },
     {

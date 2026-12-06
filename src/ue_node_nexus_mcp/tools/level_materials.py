@@ -34,7 +34,7 @@ def level_actor_spawn(
     rotation: dict[str, Any] | None = None,
     scale: dict[str, Any] | None = None,
     label: str | None = None,
-    dry_run: bool = True,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Spawn one actor (engine class or Blueprint) into the current editor level."""
     require_non_empty_string(class_path, "class_path")
@@ -60,7 +60,7 @@ def level_actor_transform_set(
     location: dict[str, Any] | None = None,
     rotation: dict[str, Any] | None = None,
     scale: dict[str, Any] | None = None,
-    dry_run: bool = True,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Write one actor's world transform; provide at least one of location/rotation/scale."""
     require_non_empty_string(actor_path, "actor_path")
@@ -103,7 +103,7 @@ def level_actor_properties_set(
     actor_path: str,
     properties: dict[str, Any],
     component: str | None = None,
-    dry_run: bool = True,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Write editable reflected properties on one placed actor, or on one of its components.
 
@@ -149,7 +149,7 @@ def level_mesh_instances_list(
 def landscape_layer_info_set(
     actor_path: str,
     layers: list[dict[str, Any]],
-    dry_run: bool = True,
+    dry_run: bool = False,
     save: bool = False,
 ) -> dict[str, Any]:
     """Create or bind LandscapeLayerInfoObject assets for named Landscape paint layers."""
@@ -174,7 +174,7 @@ def component_materials_get(component_path: str) -> dict[str, Any]:
 
 
 @default_tool()
-def component_materials_set(component_path: str, slot_index: int, material_path: str, dry_run: bool = True) -> dict[str, Any]:
+def component_materials_set(component_path: str, slot_index: int, material_path: str, dry_run: bool = False) -> dict[str, Any]:
     """Set one mesh component material slot."""
     require_non_empty_string(component_path, "component_path")
     require_non_empty_string(material_path, "material_path")
@@ -247,7 +247,7 @@ def component_material_instance_params_set(
     component_path: str,
     slot_index: int,
     params: list[dict[str, Any]],
-    dry_run: bool = True,
+    dry_run: bool = False,
     create_dynamic: bool = False,
 ) -> dict[str, Any]:
     """Set parameters on a component slot dynamic material instance, optionally creating one."""

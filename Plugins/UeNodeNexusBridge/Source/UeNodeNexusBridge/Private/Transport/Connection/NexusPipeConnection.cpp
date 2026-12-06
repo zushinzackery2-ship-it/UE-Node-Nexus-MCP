@@ -52,7 +52,7 @@ bool ServeNamedPipeConnection(void* Pipe, void* IoEvent, void* StopEventHandle, 
     const FString Body = UeNodeNexusBridge::BodyToString(BodyBytes);
 
     FString ResponseString;
-    if (!UeNodeNexusBridge::DispatchNamedPipeRequest(Body, Pipe, Stopping, ResponseString))
+    if (!UeNodeNexusBridge::DispatchNamedPipeRequest(Body, Pipe, StopEventHandle, Stopping, ResponseString))
     {
         return false;   // stopping mid-flight
     }

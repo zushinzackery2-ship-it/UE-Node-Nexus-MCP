@@ -131,7 +131,9 @@ def test_ue_read_routes_asset_target_to_asset_get(all_features, use_bridge) -> N
     assert response["ok"] is True
     data = response["data"]
     assert data["operation"] == "asset_get"
-    assert data["snapshot_token"]
+    assert data["asset_path"] == "/Game/A.A"
+    assert data["asset_class_path"] == "/Script/Engine.Texture2D"
+    assert not {"artifact", "snapshot_token", "state_token"}.intersection(data)
     assert data["diff_token"]
 
 

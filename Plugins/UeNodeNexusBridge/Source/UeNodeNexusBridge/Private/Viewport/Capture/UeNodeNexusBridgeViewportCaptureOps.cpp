@@ -14,10 +14,12 @@ TSharedPtr<FJsonObject> HandleViewportCapture(const FString& Operation, const FS
         return MakeOperationError(Operation, RequestId, TEXT("invalid_request"), Message, Violation);
     }
     FString Error;
-    auto Data = Capture::Submit(RequestId, Request.Name, Request.Target, Request.bShowUi, Request.Timeout, Request.bDryRun, Error);
+    TSharedPtr<FJsonObject> Details;
+    auto Data = Capture::Submit(RequestId, Request.Name, Request.Target, Request.bShowUi, Request.Timeout,
+        Request.bDryRun, Error, false, nullptr, &Details);
     if (!Data.IsValid())
     {
-        return MakeOperationError(Operation, RequestId, Error, TEXT("viewport capture was not admitted"));
+        return MakeOperationError(Operation, RequestId, Error, TEXT("viewport capture was not admitted"), Details);
     }
     auto Response = MakeEnvelope(Operation, RequestId, true);
     Response->SetObjectField(TEXT("data"), Data);

@@ -11,6 +11,7 @@ from .names import CLASS_TIERS, OWNER_TIERS, RECORD_TIERS, class_spellings
 from .records import FAMILIES, normalize
 from .objects import write as write_object, path as record_path, document_link
 from .progress import scope
+from .shards import FamilyTables, write_shard
 
 # The first release wrote one table per family; ``migrate`` reads them.
 LEGACY_FILES = dict(material_expression="classes.material_expression.json", k2node="classes.k2node.json",
@@ -40,9 +41,10 @@ def ensure_format(directory: Path, key: str) -> dict:
 
     with MirrorLock(directory, directory / "index.lock"):
         manifest = read_json(directory / "key.json")
-        if manifest.get("format") in (2, 3):
+        if manifest.get("format") in (2, 3, 4):
             return manifest
-        return _publish(directory, key, legacy_tables(directory), None, None, False)
+        _publish(directory, key, legacy_tables(directory), None, None, False)
+        return read_json(directory / "key.json")
 
 
 def legacy_tables(source: Path) -> dict:
@@ -57,9 +59,12 @@ def _publish(directory, key, tables, environment, coverage, incremental) -> dict
 
 def _publish_records(directory, key, tables, environment, coverage, incremental, progress) -> dict:
     old = read_json(directory / "key.json") if (directory / "key.json").is_file() else dict()
-    index = dict(old.get("tables", dict())) if incremental else dict()
+    previous = FamilyTables(directory, old)
+    refs = dict(old.get("family_shards", {})) if incremental else {}
+    if incremental and old.get("format") in (2, 3):
+        refs = {family: write_shard(directory, family, previous[family]) for family in previous}
     for family, records in tables.items():
-        entries = dict(index.get(family, dict())) if incremental else dict()
+        entries = dict(previous.get(family, {})) if incremental else {}
         for name, raw in records.items():
             record = normalize(family, name, raw, key)
             record.pop("content_hash", None)
@@ -87,21 +92,22 @@ def _publish_records(directory, key, tables, environment, coverage, incremental,
                                  category=record["category"], coverage=record["coverage"], bridge=record["bridge"],
                                  deprecated=bool(record.get("deprecated")))
             progress.advance(family)
-        index[family] = entries
-    manifest = dict(format=3, key=key, environment=environment or old.get("environment", dict()),
-                    generation=old.get("generation", 0) + 1, tables=index,
+        refs[family] = write_shard(directory, family, entries)
+    manifest = dict(format=4, key=key, environment=environment or old.get("environment", dict()),
+                    generation=old.get("generation", 0) + 1, family_shards=refs,
                     coverage=coverage or old.get("coverage", dict()), contexts=old.get("contexts", dict()))
-    manifest["content_hash"] = digest(dict(tables=index, environment=manifest["environment"]))
+    manifest["content_hash"] = digest(dict(family_shards=refs, environment=manifest["environment"]))
     progress.phase = "manifest"
     manifest_bytes = canonical(manifest)
     progress.emit(force=True)
     atomic_write(directory / "key.json", manifest_bytes)
     progress.phase = "documentation"
     progress.emit(force=True)
-    markdown(directory, manifest)
+    selected = {FAMILIES[family] for family in tables} if incremental and old.get("format") == 4 else None
+    markdown(directory, manifest, selected)
     progress.phase = "ready"
     progress.emit(force=True)
-    return manifest
+    return dict(manifest, tables=FamilyTables(directory, manifest))
 
 
 def migrate(directory: Path, key: str, source: Path | None = None, environment=None, coverage=None) -> dict:
@@ -154,7 +160,7 @@ def reference(lock, family: str, path: str, short: str) -> str:
     catalog and keeps its name; the module index lists only the scripts loaded at
     export, so an unlisted script is written in full.
     """
-    if lock is None or not path or not short or not lock.info().get("tables", dict()).get(family):
+    if lock is None or not path or not short or family not in lock.tables():
         return short or path
     index = lock.index(family)
     classes = family in CLASS_FAMILIES
@@ -177,16 +183,19 @@ def lookup_class(lock, family: str, name: str, *, aliases: bool = True) -> dict 
     return read_entry(lock, family, key, index.entries[key]) if key else None
 
 
-def markdown(directory: Path, manifest: dict) -> None:
-    categories = dict((name, []) for name in sorted(set(FAMILIES.values())))
-    for family, entries in manifest["tables"].items():
-        for name, entry in entries.items():
-            label = name.replace("|", "\\|").replace("\n", " ")
-            link = document_link(directory, FAMILIES[family], entry)
-            categories[FAMILIES[family]].append(f"| {label} | [{entry['path']}]({link}) | {entry['coverage']} | {entry['bridge'].get('write', 'unknown')} |")
+def markdown(directory: Path, manifest: dict, selected=None) -> None:
+    tables = FamilyTables(directory, manifest)
+    categories = sorted(set(FAMILIES.values()))
     index = [f"# Schema {manifest['key']}", "", f"Generation: {manifest['generation']}. JSON records are the source for validation and editing.", ""]
-    for category, rows in categories.items():
-        index.append(f"- [{category}]({category}/index.md): {len(rows)} records")
+    for category in categories:
+        families = [family for family in tables if FAMILIES[family] == category]
+        count = sum(tables.count(family) for family in families)
+        index.append(f"- [{category}]({category}/index.md): {count} records")
+        if selected is not None and category not in selected:
+            continue
+        rows = []
+        for family in families:
+            rows.extend(markdown_rows(directory, category, tables[family]))
         content = [f"# {category}", "", "| Name | Record | Coverage | Bridge write |", "|---|---|---|---|", *rows, ""]
         atomic_write(directory / category / "index.md", "\n".join(content).encode("utf-8"))
     index.extend(["", "Dynamic records are in contexts/. Query schema(target=..., context=...) for target-specific pins and overrides.", "",
@@ -194,10 +203,17 @@ def markdown(directory: Path, manifest: dict) -> None:
     atomic_write(directory / "index.md", "\n".join(index).encode("utf-8"))
 
 
+def markdown_rows(directory, category, entries):
+    for name, entry in entries.items():
+        label = name.replace("|", "\\|").replace("\n", " ")
+        link = document_link(directory, category, entry)
+        yield f"| {label} | [{entry['path']}]({link}) | {entry['coverage']} | {entry['bridge'].get('write', 'unknown')} |"
+
+
 def validate_binding(lock, binding: dict) -> None:
     if binding["schema_key"] != lock.key:
         raise SyncError("schema_stale", "schema environment changed")
-    tables = lock.info().get("tables", dict())
+    tables = lock.tables()
     for item in binding.get("entries", []):
         current = tables.get(item["family"], dict()).get(item["name"], dict()).get("hash")
         if current != item["hash"]:

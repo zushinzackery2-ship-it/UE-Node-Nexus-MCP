@@ -7,6 +7,7 @@ public class UeNodeNexusBridge : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         bUsePrecompiled = false;
         IWYUSupport = IWYUSupport.Full;
+        AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
         ConfigureBuildIdentity(this);
 
         PrivateIncludePaths.AddRange(new string[]
@@ -46,12 +47,14 @@ public class UeNodeNexusBridge : ModuleRules
         PrivateDependencyModuleNames.AddRange(new string[]
         {
             "AnimGraph",
+            "ApplicationCore",
             "AssetRegistry",
             "AssetTools",
             "BlueprintGraph",
             "EditorFramework",
             "DirectoryWatcher",
             "EnhancedInput",
+            "Foliage",
             "GraphEditor",
             "InputCore",
             "InputBlueprintNodes",
@@ -66,11 +69,20 @@ public class UeNodeNexusBridge : ModuleRules
             "MaterialEditor",
             "LevelEditor",
             "MessageLog",
+            "MovieRenderPipelineCore",
+            "MovieRenderPipelineEditor",
+            "MovieRenderPipelineRenderPasses",
+            "LevelSequence",
+            "MovieScene",
+            "MovieSceneTracks",
+            "CinematicCamera",
             "PhysicsCore",
             "Projects",
             "RenderCore",
             "Renderer",
             "RHI",
+            "Slate",
+            "SlateCore",
             "UnrealEd",
             "UeNodeNexusGuard"
         });

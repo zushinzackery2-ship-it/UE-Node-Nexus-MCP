@@ -19,7 +19,7 @@ def bridge_instance_ensure(project_path: str | None = None, mode: Literal["reuse
                            launch_profile: Literal["interactive"] | None = None, engine_path: str | None = None,
                            rhi: Literal["d3d12", "d3d11"] | None = None, instance_id: str | None = None,
                            idempotency_key: str | None = None, mirror_root: str | None = None,
-                           dry_run: bool = True, proposal_id: str | None = None, wait_seconds: float | None = None,
+                           dry_run: bool = False, proposal_id: str | None = None, wait_seconds: float | None = None,
                            allow_low_memory: bool = False) -> dict:
     """An executed ensure holds while the editor starts: ``wait_seconds`` (default 45, 0–900).
 

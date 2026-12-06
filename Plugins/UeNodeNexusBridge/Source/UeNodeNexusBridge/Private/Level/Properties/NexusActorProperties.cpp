@@ -66,10 +66,9 @@ FString Export(UObject* Owner, const FPath& Path)
     return Text;
 }
 
-bool Write(UObject* Owner, const FPath& Resolved, const TSharedPtr<FJsonValue>& Value, FString& Error)
+static bool WriteValue(UObject* Owner, FProperty* Property, void* ValuePtr, const TSharedPtr<FJsonValue>& Value, FString& Error)
 {
-    void* ValuePtr = Resolved.Leaf->ContainerPtrToValuePtr<void>(Resolved.Container);
-    if (auto* ObjectProperty = CastField<FObjectPropertyBase>(Resolved.Leaf))
+    if (auto* ObjectProperty = CastField<FObjectPropertyBase>(Property))
     {
         FString Path;
         if (!Value.IsValid() || !Value->TryGetString(Path))
@@ -94,15 +93,32 @@ bool Write(UObject* Owner, const FPath& Resolved, const TSharedPtr<FJsonValue>& 
     }
     FString Text;
     if ((!Value.IsValid() || !Value->TryGetString(Text))
-        && !JsonValueToPropertyImportText(Resolved.Leaf, Value, Text, Error))
+        && !JsonValueToPropertyImportText(Property, Value, Text, Error))
     {
         return false;
     }
-    if (!Resolved.Leaf->ImportText_Direct(*Text, ValuePtr, Owner, PPF_None))
+    if (!Property->ImportText_Direct(*Text, ValuePtr, Owner, PPF_None))
     {
         Error = TEXT("import_failed:") + Text;
         return false;
     }
     return true;
+}
+
+bool Write(UObject* Owner, const FPath& Resolved, const TSharedPtr<FJsonValue>& Value, FString& Error)
+{
+    return WriteValue(Owner, Resolved.Leaf, Resolved.Leaf->ContainerPtrToValuePtr<void>(Resolved.Container), Value, Error);
+}
+
+bool ValidateWrite(UObject* Owner, const FPath& Resolved, const TSharedPtr<FJsonValue>& Value, FString& Error)
+{
+    FProperty* Property = Resolved.Leaf;
+    void* Temporary = FMemory::Malloc(Property->GetSize(), Property->GetMinAlignment());
+    Property->InitializeValue(Temporary);
+    Property->CopyCompleteValue(Temporary, Property->ContainerPtrToValuePtr<void>(Resolved.Container));
+    const bool bValid = WriteValue(Owner, Property, Temporary, Value, Error);
+    Property->DestroyValue(Temporary);
+    FMemory::Free(Temporary);
+    return bValid;
 }
 }

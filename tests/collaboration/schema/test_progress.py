@@ -53,7 +53,7 @@ def test_migration_reports_phase_counts_and_elapsed_before_manifest(tmp_path, mo
     assert final["phase"] == "ready" and final["processed"] == final["total"] == 3
     assert final["io"]["writes"] >= 5
     assert all(final["io"][key] >= 0 for key in ("create_seconds", "lookup_seconds", "flush_seconds"))
-    assert read_json(directory / "key.json") == result
+    assert read_json(directory / "key.json") == {key: value for key, value in result.items() if key != "tables"}
     for entry in result["tables"]["asset"].values():
         assert digest(read_json(directory / entry["file"])) == entry["object_hash"]
     store.db.discard()
@@ -74,7 +74,7 @@ def test_cancelled_migration_keeps_committed_manifest_and_hash_binding(tmp_path,
     with active(store, identifier), pytest.raises(SyncError) as failure:
         catalog.publish(directory, "new", dict(asset=records(5)))
     assert failure.value.code == "sync_job_cancelled"
-    assert read_json(directory / "key.json") == before
+    assert read_json(directory / "key.json") == {key: value for key, value in before.items() if key != "tables"}
     store.db.discard()
 
 
@@ -86,7 +86,7 @@ def test_cancellation_after_manifest_serialization_preserves_commit_point(tmp_pa
 
     def serialize(value):
         data = original(value)
-        if isinstance(value, dict) and value.get("format") in (2, 3):
+        if isinstance(value, dict) and value.get("format") in (2, 3, 4):
             update(store, identifier, cancel_requested=True)
         return data
 
@@ -94,7 +94,7 @@ def test_cancellation_after_manifest_serialization_preserves_commit_point(tmp_pa
     with active(store, identifier), pytest.raises(SyncError) as failure:
         catalog.publish(directory, "new", dict(asset=records(2)))
     assert failure.value.code == "sync_job_cancelled"
-    assert read_json(directory / "key.json") == before
+    assert read_json(directory / "key.json") == {key: value for key, value in before.items() if key != "tables"}
     store.db.discard()
 
 

@@ -7,7 +7,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "List Unreal assets through the UE bridge."
     },
     {
@@ -17,7 +17,7 @@
       "risk": "low",
       "hidden": false,
       "local": false,
-      "default_response": "summary",
+      "default_response": "full",
       "summary": "Read metadata for one Unreal asset."
     },
     {

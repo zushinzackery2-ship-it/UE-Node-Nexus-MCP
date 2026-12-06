@@ -4,7 +4,6 @@ import json
 import os
 import sqlite3
 import subprocess
-from types import SimpleNamespace
 
 import pytest
 
@@ -13,6 +12,7 @@ from ue_node_nexus_mcp.instances.identity.paths import project_identity
 from ue_node_nexus_mcp.instances.repository.binding import resolve
 from ue_node_nexus_mcp.transcode.collaboration.apply.observe import bind
 from ue_node_nexus_mcp.transcode.collaboration.store import Store
+from ue_node_nexus_mcp.transcode.sync.project import ProjectContext
 
 
 def repository(tmp_path, recorded_project=None):
@@ -69,7 +69,7 @@ def test_store_binds_the_existing_logical_editor_repository(tmp_path):
         return dict(ok=True, data=dict(collaboration_version=1, editor_epoch="junction-test"))
 
     try:
-        result = bind(bridge, SimpleNamespace(root=mirror, bridge_available=True), store)
+        result = bind(bridge, ProjectContext(mirror, "Project", logical.parents[1], ""), store)
         assert result["editor_epoch"] == "junction-test"
     finally:
         store.db.discard()

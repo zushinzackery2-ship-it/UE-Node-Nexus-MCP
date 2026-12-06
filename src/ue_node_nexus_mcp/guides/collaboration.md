@@ -1,6 +1,6 @@
 # Local collaboration and version history
 
-Version 0.6.0 / bridge contract 4 shares the editor and repository across MCPs.
+Version 0.7.0 / bridge contract 4 shares the editor and repository across MCPs.
 Use one mirror root per UE project and one workspace per agent. Each workspace
 has an independent HEAD, index and files directory. The editor serializes final
 publication; independent local edits and commits stay isolated.
@@ -10,6 +10,15 @@ returns `repository_mismatch`. Release the editor after work; files and history
 remain available for offline lint/stage/commit. See the `instances` guide.
 
 ## Start and publish
+
+For a single author, check out the needed paths once, edit the returned files,
+and call `ue_sync("apply", paths=[...])`. A repeated checkout of the same
+selection can reuse the workspace. `apply` selects a unique active workspace
+or accepts `agent_id` or `workspace_id`. It lints, commits and publishes the scoped
+change. Pass `dry_run=True` to preview that change and follow any returned merge ID.
+
+For branching, review, or an explicit publication proposal, use the individual
+steps below.
 
 1. `ue_sync("checkout", paths=["/Game/Materials"], options=dict(agent_id="A", dry_run=False))`.
    Read the returned `id`, `files_root`, `file_paths`, `schema_key` and `schema_path`.
@@ -23,9 +32,9 @@ remain available for offline lint/stage/commit. See the `instances` guide.
 5. Preview `ue_sync("push", options=dict(workspace_id="<id>"))`.
 6. Apply with `dry_run=False`, optionally including the returned `proposal_id`.
 
-Mutations default to `dry_run=True`; queries run directly. `push` defaults to
-committed HEAD, or accepts `source`/`revision`. A changed preview input returns
-`stale_proposal`. Uncommitted file changes remain local.
+`checkout`, `stage`, `commit` and `apply` run directly for routine edits.
+`push` still defaults to previewing committed HEAD and accepts `source` or
+`revision`. A changed preview input returns `stale_proposal`.
 
 Job status exposes `completed` and `next`; `completing` still writes durable results.
 Follow `next` instead of enumerating state names. Failed applies expose the producing

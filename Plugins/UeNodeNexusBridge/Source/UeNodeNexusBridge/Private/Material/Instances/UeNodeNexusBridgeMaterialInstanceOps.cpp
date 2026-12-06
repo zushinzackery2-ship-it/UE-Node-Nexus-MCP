@@ -168,7 +168,7 @@ TSharedPtr<FJsonObject> HandleMaterialInstanceParamsSet(const FString& Operation
         return EarlyResponse;
     }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     const TArray<TSharedPtr<FJsonValue>>* Params = nullptr;
     if (!Payload->TryGetArrayField(TEXT("params"), Params) || Params == nullptr)

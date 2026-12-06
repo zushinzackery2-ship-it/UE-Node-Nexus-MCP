@@ -38,6 +38,44 @@ def test_capture_request_goes_to_bridge_unchanged(all_features: None, use_bridge
     assert bridge.calls[0] == ("viewport_capture", {"filename": "before_fix", "show_ui": False})
 
 
+@pytest.mark.parametrize("wait_seconds", [-1, 61, True, float("nan"), "10"])
+def test_capture_rejects_invalid_wait_before_submission(all_features, use_bridge, wait_seconds):
+    bridge = use_bridge(RecordingBridge())
+    response = ue_execute("viewport_capture", {"wait_seconds": wait_seconds})
+    assert not response["ok"] and "wait_seconds" in response["error"]["message"]
+    assert not bridge.calls
+
+
+def test_capture_zero_wait_returns_followup_without_polling(all_features, use_bridge, monkeypatch):
+    from ue_node_nexus_mcp.safety.capture import status as capture
+
+    file_path, capture_id = "C:/Project/shot.png", "a" * 32
+    bridge = use_bridge(RecordingBridge(dict(ok=True, data=dict(file_path=file_path, capture_id=capture_id, state="queued"))))
+    monkeypatch.setattr(capture, "status", lambda *_: pytest.fail("zero wait must return without polling"))
+    result = ue_execute("viewport_capture", {"wait_seconds": 0})
+    assert bridge.calls == [("viewport_capture", {})]
+    assert result["data"]["state"] == "queued"
+    assert result["data"]["next"]["args"]["payload"] == dict(file_path=file_path, capture_id=capture_id)
+
+
+def test_capture_default_wait_returns_verified_receipt(all_features, use_bridge, monkeypatch):
+    from ue_node_nexus_mcp.safety.capture import status as capture
+
+    submitted = dict(file_path="C:/Project/shot.png", capture_id="a" * 32, state="queued")
+    use_bridge(RecordingBridge(dict(ok=True, data=submitted)))
+    complete = dict(state="completed", done=True, width=32, height=16, sha1="digest", producer_view=dict(view_key=5))
+
+    def verify(file_path, capture_id):
+        assert (file_path, capture_id) == (submitted["file_path"], submitted["capture_id"])
+        return capture.envelope(True, complete)
+
+    monkeypatch.setattr(capture, "status", verify)
+    result = ue_execute("viewport_capture", {})
+    assert result["ok"]
+    assert result["operation"] == "viewport_capture"
+    assert result["data"] == {**submitted, **complete, "status": "completed", "completed": True}
+
+
 def test_capture_status_reports_missing_then_present_file(all_features: None, use_bridge: Callable, tmp_path: Path) -> None:
     bridge = use_bridge(RecordingBridge())
     target = tmp_path / "shot.png"

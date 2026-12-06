@@ -6,6 +6,7 @@ from typing import Any
 
 WRAPPER_MODULES = (
     "facade.batch",
+    "facade.batch_native",
     "tasks.queue",
     "tools.animation",
     "tools.assets",
@@ -16,11 +17,14 @@ WRAPPER_MODULES = (
     "tools.graphs",
     "tools.graph_writes",
     "tools.level_materials",
+    "tools.level_actor_batches",
+    "tools.landscape_height",
     "tools.level_instances",
     "geometry.tools",
     "tools.scene",
     "tools.material_lint",
     "tools.materials",
+    "tools.movie_render",
     "tools.niagara.systems",
     "tools.niagara.modules",
     "tools.niagara.properties",
@@ -33,6 +37,7 @@ WRAPPER_MODULES = (
     "instances.tools.operations",
     "safety.tools",
     "safety.runtime.tools",
+    "safety.scene_snapshot.service",
 )
 
 PRIMITIVE_JSON_TYPES: dict[type, str] = {
@@ -63,6 +68,27 @@ def _item(required: list[str], **properties: dict[str, Any]) -> dict[str, Any]:
 
 
 OPERATION_ITEM_SCHEMAS: dict[str, dict[str, Any]] = {
+    "movie_render_settings_set": _item(
+        ["class_path"], class_path=_text("Concrete MoviePipelineSetting class from movie_render_settings_get"),
+        properties={"type": "object", "description": "Native field names mapped to Unreal property text strings"},
+        enabled={"type": "boolean"}, remove={"type": "boolean"},
+    ),
+    "movie_render_job_set": _item(
+        ["index", "enabled"], index={"type": "integer"}, enabled={"type": "boolean"},
+    ),
+    "level_actors_spawn_batch": _item(
+        ["class_path"], class_path=_text("Actor class or Blueprint path"), label=_text("Editor label"),
+        folder=_text("Editor outliner folder"), tags={"type": "array", "items": {"type": "string"}},
+        location={"type": "object"}, rotation={"type": "object"}, scale={"type": "object"},
+    ),
+    "level_actors_transform_set": _item(
+        ["actor_path"], actor_path=_text("Loaded Actor object path"), space=_choice("world", "relative"),
+        location={"type": "object"}, rotation={"type": "object"}, scale={"type": "object"},
+    ),
+    "level_actors_properties_set": _item(
+        ["actor_path", "properties"], actor_path=_text("Loaded Actor object path"),
+        component=_text("Optional component name"), properties={"type": "object"},
+    ),
     "batch_execute": _item(
         ["operation"],
         operation=_text("Internal registry operation name (batch_execute itself is rejected)"),

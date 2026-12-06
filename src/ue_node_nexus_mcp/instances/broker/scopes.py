@@ -70,7 +70,8 @@ class Scopes:
         if existing:
             self._validate(existing, client, lease, payload)
             return existing
-        if identifier not in self.queue:
+        newly_queued = identifier not in self.queue
+        if newly_queued:
             policy = service.policy
             require(len(self.queue) < policy.max_queue
                     and sum(item["client_session_id"] == client["client_session_id"] for item in self.queue.values()) < policy.per_client_queue
@@ -80,7 +81,6 @@ class Scopes:
                                           client_session_id=client["client_session_id"], identity=client["identity"],
                                           exclusive=bool(payload.get("exclusive")), operation=payload.get("operation", ""),
                                           submitted=service.clock(), waiting=True)
-            service.registry.put("scope", identifier, self.queue[identifier])
         scope = self.queue[identifier]
         self._validate(scope, client, lease, payload)
         active = [item for item in self.active.values() if item["instance_id"] == lease["instance_id"]]
@@ -91,6 +91,8 @@ class Scopes:
             if item["instance_id"] == lease["instance_id"]:
                 predecessors.append(item)
         if (scope["exclusive"] and (active or predecessors)) or any(item["exclusive"] for item in active + predecessors):
+            if newly_queued:
+                service.registry.put("scope", identifier, scope)
             return dict(waiting=True, scope_id=identifier, queued_before=len(predecessors))
         self.queue.pop(identifier)
         scope["waiting"] = False

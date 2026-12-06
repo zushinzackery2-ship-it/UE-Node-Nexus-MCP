@@ -63,7 +63,7 @@ TSharedPtr<FJsonObject> HandleMaterialFunctionNodeParamsSet(const FString& Opera
         return Response;
     }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     bool bCompileAfter = true;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     Payload->TryGetBoolField(TEXT("compile_after"), bCompileAfter);

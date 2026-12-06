@@ -3,12 +3,37 @@
 from __future__ import annotations
 
 import json
+import time
 import zlib
 from pathlib import Path
 
 from ...instances.identity.processes import is_alive
 from .png import inspect_png
 from .receipt import open_receipt
+
+
+def wait_for_capture(submitted: dict, wait_seconds: float) -> dict:
+    data = submitted.get("data") or {}
+    file_path, capture_id = data.get("file_path"), data.get("capture_id")
+    if not submitted.get("ok") or not file_path or not capture_id:
+        return submitted
+    deadline = time.monotonic() + wait_seconds
+    delay = 0.05
+    while wait_seconds > 0:
+        observed = status(file_path, capture_id)
+        progress = observed["data"]
+        if progress["done"]:
+            return {**submitted, **observed, "operation": "viewport_capture", "data": {**data, **progress}}
+        if progress["state"] in ("queued", "rendering"):
+            data = {**data, **progress}
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(delay, remaining))
+        delay = min(0.15, delay * 2)
+    return {**submitted, "data": dict(data, status=data.get("state", "queued"), done=False, completed=False,
+        next=dict(tool="ue_execute", args=dict(operation="viewport_capture_status",
+                                               payload=dict(file_path=file_path, capture_id=capture_id))))}
 
 
 def status(file_path: str, capture_id: str | None = None) -> dict:
@@ -63,6 +88,10 @@ def status(file_path: str, capture_id: str | None = None) -> dict:
 
 
 def envelope(ok: bool, data: dict, code: str | None = None) -> dict:
+    data.update(status=data["state"], completed=data["done"])
+    if not data["done"]:
+        data["next"] = dict(tool="ue_execute", args=dict(operation="viewport_capture_status", payload=dict(
+            file_path=data["file_path"], capture_id=data.get("capture_id"))))
     result = dict(ok=ok, operation="viewport_capture_status", data=data, diagnostics=[], warnings=[])
     if code:
         result["error"] = dict(code=code, message=data.get("reason") or "screenshot did not complete successfully")

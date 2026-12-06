@@ -29,7 +29,7 @@ class Registry:
 
     def connect(self):
         connection = sqlite3.connect(self.path, timeout=5, check_same_thread=False)
-        connection.execute("PRAGMA synchronous=FULL")
+        connection.execute("PRAGMA synchronous=NORMAL")
         return connection
 
     def get(self, category: str, identifier: str) -> dict | None:

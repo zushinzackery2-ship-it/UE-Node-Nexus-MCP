@@ -30,7 +30,9 @@ def sync_directory(source: Path, target: Path, host: Path) -> None:
         if path.is_dir():
             destination.mkdir(parents=True, exist_ok=True)
         elif not destination.is_file() or path.read_bytes() != destination.read_bytes():
-            shutil.copy2(path, destination)
+            # A source may have changed while UBT compiled an older staged copy.
+            # UBT must see this publication time, which is later than that object file.
+            shutil.copyfile(path, destination)
     for path in sorted(target.rglob("*"), key=lambda item: len(item.parts), reverse=True):
         path.resolve().relative_to(host.resolve())
         if path.relative_to(target) not in expected:

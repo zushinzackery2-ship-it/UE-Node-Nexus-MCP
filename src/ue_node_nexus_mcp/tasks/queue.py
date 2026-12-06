@@ -1,11 +1,8 @@
 """MCP-local background task queue for long-running internal operations.
 
 ``task_submit`` validates one registry operation upfront, queues it, and
-returns immediately with a task id; a single daemon worker thread executes
-queued tasks strictly in submission order (so writes never interleave over the
-bridge). ``task_status`` / ``task_result`` / ``task_cancel`` observe and manage
-the queue. State is in-memory and per MCP session: task ids do not survive a
-server restart.
+returns immediately with a task id. A single daemon worker executes operations
+in submission order. Project-bound tasks persist receipts for later sessions.
 """
 
 from __future__ import annotations
@@ -25,10 +22,12 @@ from ..instances.errors import InstanceError
 from .runner import ensure_worker as _ensure_worker
 from ..registry.contracts import ALL_OPERATIONS
 from ..diagnostics.contracts.notice import normalize
+from .store.records import Receipt, TERMINAL, new_id, status_fields
+from .store.recovery import recover
 
 MAX_ACTIVE_TASKS = 20
 MAX_FINISHED_TASKS = 50
-_FINISHED_STATUSES = ("succeeded", "failed", "cancelled")
+_FINISHED_STATUSES = TERMINAL
 
 # task_* operations may not wrap each other (a task wrapping task_status would
 # only observe this same in-memory queue); batch_execute is allowed so one task
@@ -56,13 +55,13 @@ class _TaskRecord:
     on_finish: Any = None
     diagnostic_snapshot: dict[str, Any] = field(default_factory=dict)
     completion_status: str | None = None
+    receipt: Receipt | None = None
 
 
 _lock = threading.Lock()
 _tasks: dict[str, _TaskRecord] = {}
 _queue: queue.Queue[str] = queue.Queue()
 _worker: threading.Thread | None = None
-_next_task_number = 1
 _closing = False
 
 
@@ -87,12 +86,14 @@ def _prune_finished() -> None:
 
 
 def _status_row(record: _TaskRecord) -> dict[str, Any]:
-    row: dict[str, Any] = {
+    # The live task owns completion fields even when the last receipt write failed.
+    row: dict[str, Any] = dict(record.receipt.snapshot) if record.receipt else {}
+    row.update({
         "task_id": record.task_id,
         "operation": record.operation,
         "status": record.status,
         "submitted_at": record.submitted_at,
-    }
+    })
     if record.started_at is not None:
         row["started_at"] = record.started_at
     if record.finished_at is not None:
@@ -102,6 +103,7 @@ def _status_row(record: _TaskRecord) -> dict[str, Any]:
     if record.status == "succeeded" and record.result is not None:
         row["summary"] = compact_data_summary(record.result.get("data"))
     row.update(record.diagnostic_snapshot)
+    row.update(status_fields(record.task_id, record.status))
     if isinstance(row.get("runtime_diagnostics"), dict):
         row["runtime_diagnostics"] = normalize(row["runtime_diagnostics"], recorded=True)
     return row
@@ -130,9 +132,7 @@ def task_submit(operation: str, payload: dict[str, Any] | None = None) -> dict[s
                 "task_queue_full",
                 f"{active} tasks are already queued or running (limit {MAX_ACTIVE_TASKS})",
             )
-        global _next_task_number
-        task_id = f"task-{_next_task_number}"
-        _next_task_number += 1
+        task_id = new_id()
         record = _TaskRecord(task_id=task_id, operation=operation, payload=call_payload, status="reserving", submitted_at=time.time())
         _tasks[task_id] = record
         queued_before = sum(1 for other in _tasks.values() if other.status == "queued")
@@ -140,7 +140,12 @@ def task_submit(operation: str, payload: dict[str, Any] | None = None) -> dict[s
     scope = None
     try:
         scope = reserve(operation, call_payload)
+        from ..instances.session import instance_manager
+
         _ensure_worker()
+        binding = scope.instance if scope else instance_manager.current()
+        if binding.get("project_path"):
+            record.receipt = Receipt.admit(record, binding)
     except Exception as exc:
         with _lock:
             _tasks.pop(task_id, None)
@@ -163,7 +168,8 @@ def task_submit(operation: str, payload: dict[str, Any] | None = None) -> dict[s
     return _envelope(
         "task_submit",
         True,
-        {"task_id": task_id, "operation": operation, "status": "queued", "queued_before": queued_before},
+            dict(task_id=task_id, operation=operation, status="queued", queued_before=queued_before,
+                 **status_fields(task_id, "queued")),
     )
 
 
@@ -175,9 +181,9 @@ def task_status(task_id: str | None = None) -> dict[str, Any]:
             rows = [_status_row(record) for record in reversed(list(_tasks.values()))]
             return _envelope("task_status", True, {"tasks": rows, "count": len(rows)})
         record = _tasks.get(task_id)
-        if record is None:
-            return _task_error("task_status", "task_not_found", f"unknown task id: {task_id}")
-        return _envelope("task_status", True, _status_row(record))
+        if record is not None:
+            return _envelope("task_status", True, _status_row(record))
+    return _stored_task("task_status", task_id)
 
 
 @default_tool()
@@ -185,21 +191,28 @@ def task_result(task_id: str) -> dict[str, Any]:
     """Return the stored full response envelope of a finished task."""
     with _lock:
         record = _tasks.get(task_id)
-        if record is None:
-            return _task_error("task_result", "task_not_found", f"unknown task id: {task_id}")
-        if record.status not in _FINISHED_STATUSES:
-            return _task_error(
-                "task_result",
-                "task_not_done",
-                f"task is still {record.status}; poll task_status until it finishes",
-                {"task_id": task_id, "status": record.status},
-            )
-        data: dict[str, Any] = _status_row(record)
-        if record.result is not None:
-            data["result"] = record.result
-        if record.error is not None:
-            data["error"] = record.error
-        return _envelope("task_result", True, data)
+        if record is not None:
+            data = _status_row(record)
+            if record.result is not None and data["completed"]:
+                data["result"] = record.result
+            return _result_response(task_id, data)
+    return _stored_task("task_result", task_id)
+
+
+def _stored_task(operation, task_id):
+    data = recover(task_id, include_result=operation == "task_result")
+    if data is None:
+        return _task_error(operation, "task_not_found", f"unknown task id: {task_id}")
+    if operation == "task_result":
+        return _result_response(task_id, data)
+    return _envelope(operation, True, data)
+
+
+def _result_response(task_id, data):
+    if not data["completed"]:
+        return _task_error("task_result", "task_not_done", f"task is still {data['status']}; poll task_status until it finishes",
+                           dict(task_id=task_id, status=data["status"]))
+    return _envelope("task_result", True, data)
 
 
 @default_tool()

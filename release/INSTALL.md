@@ -1,4 +1,4 @@
-# UE Node Nexus MCP 0.6.0
+# UE Node Nexus MCP 0.7.0
 
 ## Install
 
@@ -16,7 +16,7 @@
 
    ```bat
    py -3 -m venv .venv
-   .venv\Scripts\python.exe -m pip install ue_node_nexus_mcp-0.6.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install --upgrade ue_node_nexus_mcp-0.7.0-py3-none-any.whl
    ```
 
 3. Configure your MCP client to run the absolute path to
@@ -71,7 +71,7 @@ normal-draw phase capture, pixel/TSR probes and GPU profiling. Its renderer
 integration targets UE 5.8. The wheel's `guides/viewport_diagnostics.md` describes
 API contracts and native texture availability.
 
-Version 0.6.0 uses bridge contract 4 and lifecycle protocol 1. `bridge_capabilities_get` reports each loaded
+Version 0.7.0 uses bridge contract 4 and lifecycle protocol 1. `bridge_capabilities_get` reports each loaded
 module's embedded source fingerprint, commit/dirty state, version, path and
 BuildId. Python checks this contract before writes. Each plugin includes a
 `BuildIdentity.json`; the packaging verifier checks its fingerprint against

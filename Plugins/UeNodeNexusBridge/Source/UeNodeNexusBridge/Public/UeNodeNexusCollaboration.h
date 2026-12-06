@@ -22,7 +22,7 @@ UENODENEXUSBRIDGE_API void RegisterObserver(const FString& Kind, FObserver Obser
 UENODENEXUSBRIDGE_API void UnregisterObserver(const FString& Kind);
 UENODENEXUSBRIDGE_API bool PrepareCheckpointAsset(const FJson& Request, UObject* Asset, FString& Error);
 UENODENEXUSBRIDGE_API bool BindRepository(const FString& Repository, const FString& ProjectId, FString& Error);
-UENODENEXUSBRIDGE_API FString BoundRepository();
+UENODENEXUSBRIDGE_API FString BoundRepository(FString* OutProjectId = nullptr);
 UENODENEXUSBRIDGE_API FJson RunCommit(const FString& Operation, const FString& RequestId, const FJson& Payload, FCommitBody Body);
 UENODENEXUSBRIDGE_API FJson Recover(const FString& Operation, const FString& RequestId, const FJson& Payload);
 UENODENEXUSBRIDGE_API FJson DeleteAsset(const FString& Operation, const FString& RequestId, const FJson& Payload);

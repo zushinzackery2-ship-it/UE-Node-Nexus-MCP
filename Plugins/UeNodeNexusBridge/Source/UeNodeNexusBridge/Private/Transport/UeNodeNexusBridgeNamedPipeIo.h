@@ -27,6 +27,7 @@ void AwaitNamedPipePeerClose(
 bool DispatchNamedPipeRequest(
     const FString& Body,
     void* PipeHandle,
+    void* StopEventHandle,
     FThreadSafeBool& Stopping,
     FString& OutResponse);
 }

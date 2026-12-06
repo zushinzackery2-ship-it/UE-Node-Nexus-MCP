@@ -21,8 +21,10 @@ from .jobs.state import checkpoint
 from .report.options import JOB_ACTIONS
 
 
-def run(bridge, context, action: str, paths, options: dict) -> dict:
+def run(bridge, context, action: str, paths, options: dict, *, connect=None) -> dict:
     validate(action, options)
+    if action in ("checkout", "stage", "commit", "hlsl", "apply") and "dry_run" not in options:
+        options = dict(options, dry_run=bool(options.get("allow_delete") or options.get("force") == "local"))
     checkpoint(stage=action)
     store = Store(context.project / ".nexus" / "collaboration", context.project_file)
     if action in JOB_ACTIONS:
@@ -36,6 +38,25 @@ def run(bridge, context, action: str, paths, options: dict) -> dict:
     if action == "checkout":
         return create_workspace(bridge, context, store, paths, options)
     identifier = options.get("workspace_id")
+    if action == "apply":
+        from .workspace.apply import run as apply
+
+        if paths == []:
+            raise SyncError("invalid_option", "apply paths must contain at least one path when supplied")
+        if options.get("proposal_id"):
+            raise SyncError("invalid_option", "apply validates current workspace files on each call")
+        if not identifier:
+            identifier = default_workspace(store, options.get("agent_id"))
+        if not identifier:
+            if connect is not None:
+                context, connect = connect(), None
+                store = Store(context.project / ".nexus" / "collaboration", context.project_file)
+            initialized = create_workspace(bridge, context, store, paths, dict(dry_run=False, agent_id=options.get("agent_id", ""))) if not options["dry_run"] else None
+            if initialized is None:
+                raise SyncError("workspace_required", "checkout a workspace before previewing apply", dict(
+                    checkout=dict(action="checkout", paths=paths, options=dict(dry_run=False))))
+            identifier = default_workspace(store, options.get("agent_id")) or initialized["id"]
+        return apply(bridge, context, Workspace(store, identifier, context.schema), paths, options, ensure_idle, connect)
     if not identifier:
         raise SyncError("workspace_required", "use an independent workspace for this task", dict(workspaces=[row["id"] for row in store.records("workspace")], checkout=dict(action="checkout", options=dict(dry_run=False))))
     workspace = Workspace(store, identifier, context.schema)
@@ -66,6 +87,10 @@ def run(bridge, context, action: str, paths, options: dict) -> dict:
         if proposal:
             check(workspace, action, paths, options)
         ensure_idle(workspace, action)
+        if action == "hlsl":
+            from ...hlsl.workspace import generate
+
+            return generate(workspace, paths, options)
         if action in ("fetch", "pull"):
             return fetch(bridge, context, workspace, action, paths, options, proposal)
         if mutates(action, options) and options.get("dry_run", True):
@@ -76,7 +101,7 @@ def run(bridge, context, action: str, paths, options: dict) -> dict:
 
 
 def ensure_idle(workspace, action: str) -> None:
-    guarded = set(("stage", "unstage", "commit", "amend", "switch", "reset", "restore", "merge", "revert", "cherry-pick", "rebase", "stash", "pull"))
+    guarded = set(("stage", "unstage", "commit", "apply", "amend", "switch", "reset", "restore", "merge", "revert", "cherry-pick", "rebase", "stash", "pull", "hlsl"))
     if action not in guarded:
         return
     identifier = workspace.state["id"]
@@ -94,6 +119,38 @@ def ensure_idle(workspace, action: str) -> None:
                         dict(projection_ids=[item["id"] for item in stuck], recover=dict(action="recover", options=dict(projection_id=stuck[0]["id"], dry_run=False))))
 
 
+def default_workspace(store, agent):
+    rows = [row for row in store.records("workspace") if not row.get("closed")]
+    if len(rows) <= 1:
+        return rows[0]["id"] if rows else None
+    owned = [row["id"] for row in rows if agent and row.get("agent_id") == agent]
+    if len(owned) == 1:
+        return owned[0]
+    raise SyncError("workspace_ambiguous", "select a workspace by ID or a unique agent_id",
+                    dict(workspaces=[row["id"] for row in rows]))
+
+
+def reusable_workspace(store, context, paths, options):
+    from .workspace.files import select
+
+    if not paths or not options.get("reuse", True) or options.get("branch") or options.get("scene") or options.get("revision") not in (None, "UE"):
+        return None
+    candidates = []
+    for row in store.records("workspace"):
+        if row.get("closed") or not row.get("sparse") or row.get("agent_id", "") != options.get("agent_id", ""):
+            continue
+        workspace = Workspace(store, row["id"], context.schema)
+        try:
+            selected = select(workspace.root, row["files"], paths)
+        except SyncError as error:
+            if error.code != "path_not_found":
+                raise
+            continue
+        if set(selected) == set(row["files"]):
+            candidates.append(workspace)
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def create_workspace(bridge, context, store, paths, options: dict) -> dict:
     dry_run = options.get("dry_run", True)
     if context.bridge_available:
@@ -104,6 +161,8 @@ def create_workspace(bridge, context, store, paths, options: dict) -> dict:
     with store.lock("initialize"):
         if not enabled(context):
             migrate(store, context)
+        if not dry_run and (reused := reusable_workspace(store, context, paths, options)) is not None:
+            return dict(action="checkout", reused=True, workspace_id=reused.state["id"], **reused.info())
         revision = options.get("revision")
         from_editor = not revision or revision == "UE"
         if from_editor:
@@ -131,7 +190,7 @@ def create_workspace(bridge, context, store, paths, options: dict) -> dict:
         workspace = checkout(store, revision, context.schema, options.get("branch"), options.get("agent_id", ""), assets)
         atomic_write(store.root / "active.json", canonical(dict(format=1, project_id=store.project_id)))
         write_project_info(context, dict(collaboration_format=1, project_id=store.project_id))
-        return dict(action="checkout", **workspace.info())
+        return dict(action="checkout", workspace_id=workspace.state["id"], **workspace.info())
 
 
 def checkout_paths(bridge, context, paths):

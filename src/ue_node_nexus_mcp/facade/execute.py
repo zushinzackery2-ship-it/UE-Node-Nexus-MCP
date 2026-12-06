@@ -31,6 +31,10 @@ def _client_side_handler(operation: str) -> Callable[[dict[str, Any]], dict[str,
         from ..tools.graph_writes import execute_graph_patch_apply
 
         return execute_graph_patch_apply
+    if operation == "viewport_capture":
+        from ..tools.viewport import execute_viewport_capture
+
+        return execute_viewport_capture
     if operation == "diagnostics_get":
         from ..tools.system import execute_diagnostics_get
 
@@ -44,6 +48,10 @@ def _client_side_handler(operation: str) -> Callable[[dict[str, Any]], dict[str,
 
 def execute_local_operation(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Dispatch session-local control-plane ops handled inside the MCP server."""
+    if operation == "level_snapshot_export":
+        from ..safety.scene_snapshot.service import level_snapshot_export
+
+        return level_snapshot_export(payload.get("map_path"), payload.get("target_dir"), payload.get("copy_mode", "overlay"))
     if operation == "runtime_verification_get":
         from ..safety.runtime.tools import runtime_verification_get
         return runtime_verification_get(**payload)

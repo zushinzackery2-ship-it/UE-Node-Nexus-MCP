@@ -6,7 +6,21 @@ from typing import Any, Literal
 
 from ..registry.contracts import require_non_empty_string
 from ..runtime import call_bridge as _call, default_tool
-from ..safety.capture.request import validate as validate_capture
+from ..safety.capture.request import DEFAULT_WAIT_SECONDS, validate as validate_capture
+from ..safety.capture.request import validate_wait
+
+
+def execute_viewport_capture(payload: dict[str, Any]) -> dict[str, Any]:
+    native = dict(payload)
+    wait_seconds = native.pop("wait_seconds", DEFAULT_WAIT_SECONDS)
+    dry_run = native.get("dry_run") is True
+    validate_wait(wait_seconds, dry_run)
+    submitted = _call("viewport_capture", native)
+    if dry_run:
+        return submitted
+    from ..safety.capture.status import wait_for_capture
+
+    return wait_for_capture(submitted, wait_seconds)
 
 
 @default_tool()
@@ -16,6 +30,7 @@ def viewport_capture(
     show_ui: bool = False,
     dry_run: bool = False,
     timeout_seconds: float = 30,
+    wait_seconds: float = DEFAULT_WAIT_SECONDS,
 ) -> dict[str, Any]:
     """Screenshot an explicitly selected native viewport; returns the absolute PNG path and capture id.
 
@@ -25,16 +40,17 @@ def viewport_capture(
     for "show me the scene"; ``"active"`` is whatever panel Slate last focused,
     which after an editor restart is often a reopened asset editor's preview.
     ``"pie"`` selects the running game viewport and fails when PIE is absent.
+    Set ``wait_seconds=0`` to return the queued receipt immediately.
     """
-    validate_capture(filename, target, timeout_seconds, show_ui, dry_run)
-    return _call(
-        "viewport_capture",
+    validate_capture(filename, target, timeout_seconds, show_ui, dry_run, wait_seconds)
+    return execute_viewport_capture(
         {
             "filename": filename,
             "target": target,
             "show_ui": show_ui,
             "dry_run": dry_run,
             "timeout_seconds": timeout_seconds,
+            "wait_seconds": wait_seconds,
         },
     )
 
@@ -51,7 +67,7 @@ def viewport_camera_set(
     rotation: dict[str, Any] | None = None,
     look_at: dict[str, Any] | None = None,
     fov: float | None = None,
-    dry_run: bool = True,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Move the perspective level editor viewport camera; provide at least one field.
 

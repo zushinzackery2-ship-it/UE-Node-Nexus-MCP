@@ -11,7 +11,7 @@ from ..collaboration.report.options import BACKGROUND_ACTIONS, JOB_ACTIONS, TRAN
 from ..storage.paths import project_dir
 from .options import validate
 
-OFFLINE_ACTIONS = frozenset(("workspaces", "lint", "stage", "unstage", "commit", "amend", "merge", "resolve", "abort",
+OFFLINE_ACTIONS = frozenset(("hlsl", "workspaces", "lint", "stage", "unstage", "commit", "amend", "merge", "resolve", "abort",
                              "close", "branch", "switch", "tag", "log", "show", "diff", "blame", "reflog", "stash",
                              "restore", "revert", "reset", "cherry-pick", "rebase"))
 

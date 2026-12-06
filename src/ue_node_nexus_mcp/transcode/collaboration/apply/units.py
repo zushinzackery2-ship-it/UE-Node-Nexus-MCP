@@ -182,7 +182,7 @@ def run_unit(bridge, context, workspace, asset: str, source: str, candidate: str
     with atomic():
         transactions.execute(bridge, workspace, record)
         published = publish_verified(bridge, context, workspace, record)
-        transactions.adopt(observation, record, published, workspace.history)
+        transactions.adopt(observation, record, published, workspace.history, batch["units"])
     rows = [dict(asset=asset, action="pushed", apply_id=record["id"], commit_id=published,
                  **(dict(deleted=True) if item["payload"].get("delete_asset") or item["payload"].get("delete_scene") else dict()),
                  **(dict(safety_validation=safety) if safety is not None else dict()),

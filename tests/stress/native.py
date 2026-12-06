@@ -7,7 +7,7 @@ import time
 import re
 
 
-def run(project, engine, directory, seed, steps, full=False, rhi="d3d12", oracle=None, test_filter=None):
+def run(project, engine, directory, seed, steps, full=False, rhi="d3d12", oracle=None, test_filter=None, extra_args=()):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     report = directory / "Automation"
@@ -21,6 +21,7 @@ def run(project, engine, directory, seed, steps, full=False, rhi="d3d12", oracle
                "-abslog=" + str(directory / "Editor.log")]
     if oracle:
         command.append("-NexusStressOracle=" + str(oracle))
+    command.extend(extra_args)
     (directory / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
     start = time.monotonic()
     result = dict(ok=False, seed=seed, steps=steps, rhi=rhi, report=str(report / "index.json"))

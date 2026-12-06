@@ -67,14 +67,19 @@ class NamedPipeTransport:
         deadline = time.monotonic() + max(0.001, timeout_seconds)
 
         handle = self._connect(win, pipe_name, _remaining(deadline))
+        event = win.CreateEventW(None, True, False, None)
         try:
-            self._write_all(win, handle, encode_frame(envelope), _remaining(deadline))
-            length_bytes = self._read_exact(win, handle, 4, _remaining(deadline))
+            if not event:
+                raise BridgeError("failed to create overlapped event")
+            self._write_all(win, handle, event, encode_frame(envelope), _remaining(deadline))
+            length_bytes = self._read_exact(win, handle, event, 4, _remaining(deadline))
             (length,) = struct.unpack("<I", length_bytes)
             if length == 0 or length > MAX_FRAME_BYTES:
                 raise BridgeError(f"bridge returned invalid frame length {length}")
-            body = self._read_exact(win, handle, length, _remaining(deadline))
+            body = self._read_exact(win, handle, event, length, _remaining(deadline))
         finally:
+            if event:
+                win.CloseHandle(event)
             win.CloseHandle(handle)
         return decode_body(body)
 
@@ -103,51 +108,47 @@ class NamedPipeTransport:
                 continue
             raise BridgeError(f"failed to open pipe {pipe_name}: win32 error {err}")
 
-    def _overlapped_io(self, win: _Win32, handle, func, buf_ptr, num_bytes: int, timeout_ms: int) -> int:
+    def _overlapped_io(self, win: _Win32, handle, event, func, buf_ptr, num_bytes: int, timeout_ms: int) -> int:
         ctypes = win.ctypes
         wintypes = win.wintypes
         ov = win.OVERLAPPED()
-        event = win.CreateEventW(None, True, False, None)
-        if not event:
-            raise BridgeError("failed to create overlapped event")
+        if not win.ResetEvent(event):
+            raise BridgeError("failed to reset overlapped event")
         ov.hEvent = event
         transferred = wintypes.DWORD(0)
-        try:
-            ok = func(handle, buf_ptr, num_bytes, ctypes.byref(transferred), ctypes.byref(ov))
-            if not ok:
-                err = ctypes.get_last_error()
-                if err != win.ERROR_IO_PENDING:
-                    raise BridgeError(f"bridge pipe I/O failed: win32 error {err}")
-                if win.WaitForSingleObject(event, timeout_ms) != win.WAIT_OBJECT_0:
-                    win.CancelIoEx(handle, ctypes.byref(ov))
-                    win.GetOverlappedResult(handle, ctypes.byref(ov), ctypes.byref(transferred), True)
-                    raise BridgeError("bridge I/O timed out")
-                if not win.GetOverlappedResult(handle, ctypes.byref(ov), ctypes.byref(transferred), False):
-                    raise BridgeError(f"bridge pipe I/O failed: win32 error {ctypes.get_last_error()}")
-            return int(transferred.value)
-        finally:
-            win.CloseHandle(event)
+        ok = func(handle, buf_ptr, num_bytes, ctypes.byref(transferred), ctypes.byref(ov))
+        if not ok:
+            err = ctypes.get_last_error()
+            if err != win.ERROR_IO_PENDING:
+                raise BridgeError(f"bridge pipe I/O failed: win32 error {err}")
+            if win.WaitForSingleObject(event, timeout_ms) != win.WAIT_OBJECT_0:
+                win.CancelIoEx(handle, ctypes.byref(ov))
+                win.GetOverlappedResult(handle, ctypes.byref(ov), ctypes.byref(transferred), True)
+                raise BridgeError("bridge I/O timed out")
+            if not win.GetOverlappedResult(handle, ctypes.byref(ov), ctypes.byref(transferred), False):
+                raise BridgeError(f"bridge pipe I/O failed: win32 error {ctypes.get_last_error()}")
+        return int(transferred.value)
 
-    def _read_exact(self, win: _Win32, handle, num_bytes: int, timeout_ms: int) -> bytes:
+    def _read_exact(self, win: _Win32, handle, event, num_bytes: int, timeout_ms: int) -> bytes:
         ctypes = win.ctypes
         buffer = (ctypes.c_char * num_bytes)()
         total = 0
         deadline = time.monotonic() + timeout_ms / 1000
         while total < num_bytes:
-            got = self._overlapped_io(win, handle, win.ReadFile, ctypes.byref(buffer, total), num_bytes - total, _remaining(deadline))
+            got = self._overlapped_io(win, handle, event, win.ReadFile, ctypes.byref(buffer, total), num_bytes - total, _remaining(deadline))
             if got == 0:
                 raise BridgeError("bridge closed the connection")
             total += got
         return bytes(buffer)
 
-    def _write_all(self, win: _Win32, handle, data: bytes, timeout_ms: int) -> None:
+    def _write_all(self, win: _Win32, handle, event, data: bytes, timeout_ms: int) -> None:
         ctypes = win.ctypes
         buffer = (ctypes.c_char * len(data)).from_buffer_copy(data)
         total = 0
         size = len(data)
         deadline = time.monotonic() + timeout_ms / 1000
         while total < size:
-            put = self._overlapped_io(win, handle, win.WriteFile, ctypes.byref(buffer, total), size - total, _remaining(deadline))
+            put = self._overlapped_io(win, handle, event, win.WriteFile, ctypes.byref(buffer, total), size - total, _remaining(deadline))
             if put == 0:
                 raise BridgeError("bridge closed the connection")
             total += put

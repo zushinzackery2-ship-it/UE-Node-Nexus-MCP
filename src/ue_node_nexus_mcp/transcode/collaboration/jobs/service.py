@@ -162,10 +162,11 @@ def report(record):
     keys = ("workspace_id", "operation", "status", "submitted_at", "started_at", "finished_at", "source_commit",
             "stage", "stage_timings", "phase_started_at", "schema_progress", "validation_progress", "updated_at", "current_asset", "planned_assets", "completed_assets", "deadline_at", "cancel_requested", "cancel_pending", "error", *DIAGNOSTIC_FIELDS)
     result = dict((key, record[key]) for key in keys if key in record)
+    done = record["status"] in TERMINAL
     result.update(action="job_status", job_id=record["id"], durable=True, revision=record["generation"],
-                  completed=record["status"] in TERMINAL,
+                  state=record["status"], completed=done, done=done,
                   pending_refresh_assets=sorted(record.get("pending_refresh", {})),
-                  next=dict(action="job_result" if record["status"] in TERMINAL else "job_status", options=dict(job_id=record["id"])))
+                  next=dict(action="job_result" if done else "job_status", options=dict(job_id=record["id"])))
     if isinstance(result.get("runtime_diagnostics"), dict):
         result["runtime_diagnostics"] = normalize(result["runtime_diagnostics"], recorded=True)
     if record["status"] == "interrupted":

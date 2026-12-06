@@ -158,6 +158,13 @@ tests/live/issues24/
 tests/live/issues28/
 tests/live/issues29/
 tests/live/namespace_links.py
+tests/live/issues30.py
+tests/live/custom_inputs.py
+tests/live/hlsl_cases.py
+tests/live/hlsl_conflicts.py
+tests/live/hlsl_nodes.py
+tests/live/hlsl_oracle.py
+tests/live/movie_render.py
 tests/performance/facade_cache.py
 tests/performance/job_completion.py
 tests/performance/schema_catalog.py

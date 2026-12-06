@@ -23,14 +23,15 @@ UE-Node-Nexus-MCP/
       cache/               门面证据缓存的容量与保留
     tools/                 内部操作的类型化包装，即 schema 来源
       niagara/             Niagara 系统、模块与属性包装
-    tasks/                 后台任务队列、执行与完成
+    hlsl/                  HLSL语法、类型检查、原生材质函数节点与生成记录
+    tasks/                 后台任务队列、执行、完成与跨进程持久回执
     guides/                客户端可查询的工作流指南
     build_info/            三模块构建身份与契约校验
     coordination/          通用 OS 锁与控制管道
     instances/             身份、Broker、租约、作用域、回收与仓库绑定
     diagnostics/           会话日志、诊断计数、运行时日志解析与总量保留
     geometry/              网格几何检查与派生资产契约
-    safety/                操作准入、隔离验证、截图回执与运行时验收
+    safety/                操作准入、隔离验证、截图回执、磁盘关卡快照与运行时验收
     transcode/             文本解析、schema、diff 和同步
       collaboration/       store、history、workspace、semantic、merge、apply、report
       text/                语法、值与语义规范化
@@ -41,7 +42,7 @@ UE-Node-Nexus-MCP/
       sync/                项目同步与 schema 编排
       storage/             文件与路径
       blueprint/           签名、引脚与类身份
-      schema/              反射目录、名称索引与上下文查询
+      schema/              反射目录、名称索引、family分片存储与上下文查询
       push/                计划、提交、恢复和调用者刷新
       scene/               场景编解码、预检、提交和恢复
       transaction/         镜像事务所有权

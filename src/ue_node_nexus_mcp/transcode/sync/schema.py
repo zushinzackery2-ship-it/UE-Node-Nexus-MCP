@@ -98,10 +98,11 @@ def query(lock: SchemaLock, category=None, text=None, limit=40, cursor=0, detail
                         dict(allowed=sorted(set(FAMILIES.values()) | set(FAMILIES))))
     manifest = lock.info()
     matches = []
-    for family, entries in manifest.get("tables", dict()).items():
+    tables = lock.tables()
+    for family in tables:
         if category and category not in (family, FAMILIES[family]):
             continue
-        for name, entry in entries.items():
+        for name, entry in tables[family].items():
             if text and not any(text.lower() in alias.lower() for alias in entry["aliases"]):
                 continue
             matches.append((family, name, entry))
@@ -159,8 +160,10 @@ def target_context(bridge, context, target: str, conditions: dict | None = None)
     record_hash = digest(record)
     path = context.schema.directory / "contexts" / f"{record_hash}.json"
     atomic_write(path, canonical(record))
-    manifest = context.schema.info()
-    manifest.setdefault("contexts", dict())[target + ":" + record["context_hash"]] = dict(file=str(path.relative_to(context.schema.directory)), hash=record_hash, revision=record["revision"])
+    manifest = dict(context.schema.info())
+    contexts = dict(manifest.get("contexts", {}))
+    contexts[target + ":" + record["context_hash"]] = dict(file=str(path.relative_to(context.schema.directory)), hash=record_hash, revision=record["revision"])
+    manifest["contexts"] = contexts
     atomic_write(context.schema.directory / "key.json", canonical(manifest))
     return dict(file=str(path), **record)
 

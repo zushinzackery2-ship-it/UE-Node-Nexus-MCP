@@ -132,17 +132,23 @@ class Workspace:
             entries, files, _ = capture_files(self, paths, delete)
             self.accept(entries)
             index = self.history.tree(entries)
+        return self.commit_tree(message, index, files, amend=amend)
+
+    def commit_tree(self, message, tree, files, *, staged=None, amend=False, preview=False):
+        before = dict(self.state)
         previous = self.history.commit(before["head"])
-        if index == previous["tree"] and not amend:
+        if tree == previous["tree"] and not amend:
             return dict(action="unchanged", commit_id=before["head"])
         parents = [before["head"]]
         if amend:
             self.history.private(before["head"], before["id"])
             self.history.safety(before["id"], before["head"], "amend")
             parents = previous["parents"]
-        identifier = self.history.create(index, parents, message or previous["message"], before["agent_id"], "amend" if amend else "commit",
+        identifier = self.history.create(tree, parents, message or previous["message"], before["agent_id"], "amend" if amend else "commit",
                                          schema_key=self.schema.key if self.schema else before.get("schema_key"))
-        after = dict(before, head=identifier, index=index, files=files)
+        if preview:
+            return dict(action="preview", commit_id=identifier)
+        after = dict(before, head=identifier, index=staged or tree, files=files)
         with self.store.db.connection(write=True) as connection:
             move_ref(connection, before["branch"], identifier, before["head"], before["id"], "commit")
             self.persist(after, expected=before["generation"], connection=connection)

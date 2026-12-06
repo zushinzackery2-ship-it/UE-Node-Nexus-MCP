@@ -6,7 +6,7 @@ def reconcile_result(store, identifier, result):
     records = store.records("apply", job_id=identifier, summary=True)
     committed = [store.record("apply", row["id"]) for row in records if row["phase"] == "completed"]
     pending = [row for row in records if row["phase"] in ("applying", "ue_committed", "recovery_required", "result_rejected")]
-    if not records and job["operation"] not in ("push", "continue", "recover"):
+    if not records and job["operation"] not in ("push", "apply", "continue", "recover"):
         return result
     rows = list(result.get("rows", []))
     reported = {row.get("apply_id") for row in rows}

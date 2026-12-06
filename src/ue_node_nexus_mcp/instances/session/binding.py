@@ -111,6 +111,7 @@ class EditorSession:
 
     def ensure(self, payload: dict | None = None) -> dict:
         payload = dict(payload or dict())
+        payload.setdefault("dry_run", False)
         wait = startup.budget(payload.pop("wait_seconds", None), self.startup_wait)
         project = resolve_project(payload.get("project_path"), self.configured_project, self.binding, Path(self.broker.workspace))
         payload.update(project_path=project["project_path"])
@@ -123,7 +124,7 @@ class EditorSession:
                     "after its managed editors exit and no MCP session uses it",
                     feature="allow_low_memory", manager_epoch=self.broker.epoch)
         result = self.call("ensure", payload)
-        if payload.get("dry_run", True):
+        if payload["dry_run"]:
             return result
         with self.lock:
             previous = self.binding.get("instance_id")

@@ -94,7 +94,7 @@ def test_save_failure_restores_and_retry_creates_new_execution(project):
 
 def test_preview_rejects_changed_file_without_staging(project):
     ue, env, a, _ = project
-    preview = run_sync(ue, "stage", options=dict(workspace_id=a["id"]), env=env)
+    preview = run_sync(ue, "stage", options=dict(workspace_id=a["id"], dry_run=True), env=env)
     assert preview["proposal_id"]
     edit(a, "BLEND_Translucent", "BLEND_Opaque")
     with pytest.raises(SyncError) as error:

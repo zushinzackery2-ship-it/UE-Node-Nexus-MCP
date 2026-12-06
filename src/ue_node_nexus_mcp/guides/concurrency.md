@@ -47,8 +47,9 @@ Load the `instances` guide for lifecycle operations and ownership.
 
 ## batch_execute
 
-`batch_execute` is an MCP-local operation that runs a short list of internal
-operations sequentially in one tool call:
+`batch_execute` runs up to 100 internal operations sequentially in one call.
+Reference an earlier result with `$steps[0].data.actor_path`. Use
+`${$steps[0].data.actor_path}.Component` to make the interpolation boundary explicit.
 
 - Every item is validated first (unknown operation, disabled group, missing
   required fields); an invalid batch executes nothing.
@@ -64,8 +65,9 @@ single patch/build op over a batch when one exists.
 
 ## Background task queue
 
-Viewport captures return an accepted job with `capture_id`, `file_path` and
-`state=queued`. Guard retains the request and work scope through deferred drawing,
+Viewport captures wait up to 10 seconds by default for a verified PNG. With
+`wait_seconds=0`, the queued receipt returns immediately. Guard retains the
+request and work scope through deferred drawing,
 pixel verification and the terminal receipt. Bridge asset work, save watchers
 and editor shutdown wait for that ownership to finish. Capability discovery
 remains available while a capture owns resources.
@@ -87,8 +89,10 @@ a heavy `graph_build_apply`, a whole `batch_execute`), submit it instead:
 - Poll `task_status {"task_id": ...}` (or with no id to list all tasks), then
   fetch the stored full response with `task_result`. `task_cancel` only works
   while a task is still queued.
-- A task may wrap `batch_execute`, but `task_*` operations cannot wrap each
-  other. Task state is in-memory: ids do not survive a server restart.
+- Project-bound tasks persist their receipt and task ID across server restarts.
+  An interrupted receipt lists confirmed saves and the first unconfirmed step.
+  When a step's outcome is unknown, inspect the current map and saved packages
+  before deciding whether to replay it.
 - Submission reserves the exact project and instance before queueing. A later
   selection change cannot redirect an accepted task. Batch and publication
   scopes cover the whole operation; release stays pending until work finishes.

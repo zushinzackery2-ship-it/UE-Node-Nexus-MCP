@@ -4,10 +4,12 @@
 #include "HAL/PlatformProcess.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/EngineVersion.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Transcode/UeNodeNexusBridgeTranscode.h"
 #include "UeNodeNexusBridgeJson.h"
+#include "UeNodeNexusCollaboration.h"
 
 namespace UeNodeNexusBridge
 {
@@ -107,6 +109,17 @@ TSharedPtr<FJsonObject> HandleProjectContextGet(const FString& Operation, const 
     }
     Data->SetArrayField(TEXT("content_mounts"), ContentMounts);
     Data->SetObjectField(TEXT("checks"), Checks);
+    Data->SetStringField(TEXT("schema_key"), Transcode::SchemaKey());
+    Data->SetStringField(TEXT("engine_version"), FEngineVersion::Current().ToString());
+    auto Binding = MakeShared<FJsonObject>();
+    FString ProjectId;
+    const FString Repository = Collaboration::BoundRepository(&ProjectId);
+    Binding->SetStringField(TEXT("root"), Transcode::GetMirrorRoot());
+    Binding->SetStringField(TEXT("collaboration_root"), Repository);
+    Binding->SetStringField(TEXT("project_id"), ProjectId);
+    Binding->SetStringField(TEXT("editor_epoch"), Collaboration::EditorEpoch());
+    Binding->SetNumberField(TEXT("collaboration_version"), 1);
+    Data->SetObjectField(TEXT("mirror_binding"), Binding);
 
     TSharedPtr<FJsonObject> Response = MakeEnvelope(Operation, RequestId, true);
     Response->SetObjectField(TEXT("data"), Data);

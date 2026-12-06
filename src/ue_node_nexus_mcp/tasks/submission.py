@@ -3,6 +3,7 @@
 import time
 
 from ..instances.errors import InstanceError
+from .store.records import new_id
 
 
 def submit(owner, operation, executor, work_scope, on_cancel, on_finish, on_submit):
@@ -12,8 +13,7 @@ def submit(owner, operation, executor, work_scope, on_cancel, on_finish, on_subm
         active = sum(record.status not in owner._FINISHED_STATUSES for record in owner._tasks.values())
         if active >= owner.MAX_ACTIVE_TASKS:
             raise InstanceError("task_queue_full", "the MCP task queue is full", dict(limit=owner.MAX_ACTIVE_TASKS))
-        identifier = f"task-{owner._next_task_number}"
-        owner._next_task_number += 1
+        identifier = new_id()
         record = owner._TaskRecord(identifier, operation, dict(), status="reserving", submitted_at=time.time(),
                                    executor=executor, on_cancel=on_cancel, on_finish=on_finish)
         owner._tasks[identifier] = record

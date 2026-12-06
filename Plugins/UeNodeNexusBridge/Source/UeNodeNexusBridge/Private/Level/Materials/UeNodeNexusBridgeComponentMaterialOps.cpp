@@ -55,7 +55,7 @@ TSharedPtr<FJsonObject> HandleComponentMaterialsSet(const FString& Operation, co
         return MakeInvalidLevelMaterialResponse(Operation, RequestId, TEXT("material_not_found"), TEXT("Material interface could not be resolved"));
     }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     if (!bDryRun)
     {

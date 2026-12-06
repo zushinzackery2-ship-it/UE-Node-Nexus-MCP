@@ -68,7 +68,7 @@ def test_completion_is_active_until_all_obligations_finish(monkeypatch, phase, f
 
 def test_reserving_cancellation_waits_for_scope_ownership(monkeypatch):
     entered, release = Event(), Event()
-    scope = Mock()
+    scope = Mock(instance={})
     result = []
 
     def reserve(*_args):

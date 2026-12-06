@@ -40,7 +40,7 @@ def material_instance_params_get(asset_path: str, format: Literal["compact", "fu
 def material_instance_params_set(
     asset_path: str,
     params: list[dict[str, Any]],
-    dry_run: bool = True,
+    dry_run: bool = False,
     compile_after: bool = True,
 ) -> dict[str, Any]:
     """Set material instance parameters with typed validation and diagnostics."""

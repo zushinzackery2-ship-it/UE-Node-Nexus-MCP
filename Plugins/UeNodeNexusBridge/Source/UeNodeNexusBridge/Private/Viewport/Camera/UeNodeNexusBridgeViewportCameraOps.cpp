@@ -140,7 +140,7 @@ TSharedPtr<FJsonObject> HandleViewportCameraSet(const FString& Operation, const 
         Rotation = Direction.Rotation();
     }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
 
     TSharedPtr<FJsonObject> Data = MakeShared<FJsonObject>();

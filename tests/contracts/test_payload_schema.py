@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from ue_node_nexus_mcp.registry.contracts import ALL_OPERATIONS
 from ue_node_nexus_mcp.registry.payloads.schema import derive_schema, example_payload_for, payload_schema_for
 
@@ -39,3 +41,20 @@ def test_patch_operations_keep_item_level_schema() -> None:
 
     assert operation_items["required"] == ["op"]
     assert "connect_pins" in operation_items["properties"]["op"]["enum"]
+
+
+@pytest.mark.parametrize("operation", (
+    "bridge_instance_ensure", "viewport_camera_set", "level_actor_spawn", "level_actor_transform_set",
+    "level_actor_properties_set", "component_materials_set", "component_material_instance_params_set",
+    "landscape_layer_info_set", "node_params_set", "material_instance_params_set", "graph_patch_apply",
+))
+def test_reversible_write_defaults_to_execution(operation):
+    assert payload_schema_for(operation)["properties"]["dry_run"]["default"] is False
+
+
+@pytest.mark.parametrize("operation", (
+    "asset_delete", "asset_delete_batch", "folder_delete", "level_actor_delete", "level_open",
+    "safety_cleanup", "bridge_instance_close",
+))
+def test_destructive_write_defaults_to_preview(operation):
+    assert payload_schema_for(operation)["properties"]["dry_run"]["default"] is True

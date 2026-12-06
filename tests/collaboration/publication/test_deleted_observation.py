@@ -10,6 +10,7 @@ from ue_node_nexus_mcp.transcode.collaboration.apply.transactions import request
 from ue_node_nexus_mcp.transcode.collaboration.history import History
 from ue_node_nexus_mcp.transcode.collaboration.store import Store
 from ue_node_nexus_mcp.transcode.errors import SyncError
+from ue_node_nexus_mcp.transcode.sync.project import ProjectContext
 from tests.collaboration.fake_bridge import ProtocolUe
 
 
@@ -17,7 +18,7 @@ from tests.collaboration.fake_bridge import ProtocolUe
 def deleted(tmp_path):
     ue = ProtocolUe()
     store = Store(tmp_path / "repository")
-    context = SimpleNamespace(root=tmp_path, schema=None, schema_key=ue.schema_key, bridge_available=True)
+    context = ProjectContext(tmp_path, "Fixture", tmp_path / "Fixture", ue.schema_key)
     asset = next(path for path, raw in ue.assets.items() if raw["kind"] == "material")
     capture(ue, context, store, [asset])
     raw = ue.assets.pop(asset)

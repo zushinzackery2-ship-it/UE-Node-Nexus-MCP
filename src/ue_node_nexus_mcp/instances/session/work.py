@@ -9,7 +9,8 @@ from . import instance_manager
 def uses_editor(operation: str, payload: dict) -> bool:
     if operation == "batch_execute":
         return any(uses_editor(item["operation"], item.get("payload", dict())) for item in payload.get("operations", []))
-    return operation in (BRIDGE_OPERATIONS - set(("editor_request_exit",))) or operation in ("material_lint", "bridge_contract_check")
+    return (operation in BRIDGE_OPERATIONS and operation != "editor_request_exit") or operation in (
+        "material_lint", "bridge_contract_check", "level_snapshot_export")
 
 
 def exclusive(operation: str, payload: dict) -> bool:

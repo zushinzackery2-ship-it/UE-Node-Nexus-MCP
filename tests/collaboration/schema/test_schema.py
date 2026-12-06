@@ -200,8 +200,8 @@ def test_targeted_function_details_extend_the_catalog_in_place(project):
     assert [param["name"] for param in row["definition"]["params"]] == ["InString", "Duration"]
     after = manifest(root, SCHEMA_KEY)
     assert after["generation"] == before["generation"] + 1
-    assert after["tables"]["material_expression"] == before["tables"]["material_expression"]
-    assert "functions" not in before["tables"] or "KismetSystemLibrary.PrintString" not in before["tables"]["functions"]
+    assert after["family_shards"]["material_expression"] == before["family_shards"]["material_expression"]
+    assert before["family_shards"].get("functions") != after["family_shards"]["functions"]
 
     with pytest.raises(SyncError) as failure:
         run_sync(ue, "schema", options=dict(function="Nope.Missing"), env=env)
@@ -241,7 +241,7 @@ def test_a_preview_pins_every_schema_record_it_used(project):
     assert record["schema"]["schema_key"] == SCHEMA_KEY
 
     lock = SchemaLock(schema_dir(root, SCHEMA_KEY), SCHEMA_KEY)
-    changed = dict(lock.info()["tables"]["material_expression"])
+    changed = dict(lock.tables()["material_expression"])
     record_file = lock.directory / changed["MaterialExpressionAdd"]["file"]
     definition = json.loads(record_file.read_text(encoding="utf-8"))
     definition["props"]["ConstA"]["default"] = "7.0"

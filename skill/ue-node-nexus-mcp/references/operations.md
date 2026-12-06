@@ -24,8 +24,8 @@ Use `asset_list(format="compact"/"full")` for rows; indexed results carry index
 metadata. Graph snapshots list available graphs and support scoped node filters.
 Animation state machines use their own read operations.
 
-`ue_execute` reads default to a summary. Set `response=dict(mode="full")` or use
-`ue_read` when the full result is needed. `response` accepts `mode` and
+`ue_read` and common `ue_execute` reads return up to 48 KiB inline. Set
+`response=dict(mode="full")` to request the full result from other operations. `response` accepts `mode` and
 `allow_heavy`; read format belongs in the operation payload or `ue_read(format=...)`.
 Modes are `silent`, `brief`, `ids_only`, `delta`, `summary`, `full`, `debug`.
 Whole-graph full node parameters require `allow_heavy=True`.
@@ -64,12 +64,33 @@ an explicit `pull(force="ue")`. Load the scene guide for transaction boundaries.
 ## Batching and timeouts
 
 UE processes requests on its game thread. Keep writes on one asset ordered.
-`batch_execute` validates up to 20 ordered operations and normally stops on the
-first failure; the batch itself is not a transaction. `task_submit` queues one
-long operation and returns a task id for status/result/cancellation while queued.
-Task ids belong to the current MCP process.
+`batch_execute` validates up to 100 ordered operations and normally stops on the
+first failure. Use `$steps[0].data.actor_path` to pass the created Actor to a later
+operation. For a single editor transaction, use the typed Actor batch operations.
+`task_submit` queues long operations and returns a task ID. Project-bound
+receipts can be reopened after the MCP process restarts.
+
+`landscape_height_region_get/set` address inclusive `min_x`, `min_y`, `max_x`,
+and `max_y` bounds. Write an explicit edit layer and row-major samples, or use a
+little-endian `.r16` file with SHA-256. Use `expected_revision` from the prior read.
+
+`level_snapshot_export` takes a map and an unused absolute target directory.
+Overlay mode copies the map and its package dependencies and shares uncovered
+content. Use `copy_mode="full"` for a fully copied project.
 
 Task submission, whole batches and push/recover automatically reserve their
 original project and instance. Later selection cannot redirect accepted work.
 Lifecycle operations run directly rather than inside batches or tasks. For long
 compiles, configure `UE_NEXUS_TIMEOUT_SECONDS` for the expected work.
+
+## Movie Render Queue
+
+For existing sequence rendering, load `workflow_guide_get(category="movie_render")`.
+Inspect `movie_render_queue_get`, create/update a job with `movie_render_job_set`,
+discover native settings with `movie_render_settings_get`, then use
+`movie_render_settings_set`. Start with `movie_render_start` and follow its
+`render_id` via `movie_render_status` until `done=true`. `movie_render_cancel`
+requests cancellation; the status confirms when it has finished. Save/load queue
+assets with `movie_render_queue_save/load`. Outputs and errors are recorded in
+the native render receipt. Traditional presets and existing Movie Render Graph
+presets use the local PIE executor; graph authoring is a separate capability.

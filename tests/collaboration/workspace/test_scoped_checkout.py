@@ -28,5 +28,5 @@ def test_live_root_checkout_does_not_reintroduce_retired_history():
             patch(SCOPE + "checkout") as checkout, patch(SCOPE + "atomic_write"), \
             patch(SCOPE + "write_project_info"):
         checkout.return_value.info.return_value = {"id": "workspace"}
-        create_workspace(Mock(), context, store, ["/Game"], {"dry_run": False})
+        create_workspace(Mock(), context, store, ["/Game"], {"dry_run": False, "reuse": False})
     assert checkout.call_args.args[-1] == [current]

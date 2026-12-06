@@ -122,7 +122,7 @@ def _apply_item_schema(operation: str, schema: dict[str, Any]) -> None:
     if item_schema is None:
         return
     properties = schema.get("properties", {})
-    for field in ("operations", "ops", "layers"):
+    for field in ("operations", "ops", "layers", "items", "settings", "shots"):
         if field in properties and properties[field].get("type") == "array":
             properties[field]["items"] = item_schema
 

@@ -10,6 +10,15 @@ from typing import Any
 from ...transcode.scene.schema import examples as scene_examples
 
 OPERATION_EXAMPLES: dict[str, dict[str, Any]] = {
+    "movie_render_job_set": {
+        "sequence_path": "/Game/Cinematics/Shot01.Shot01", "map_path": "/Game/Maps/Studio.Studio",
+        "job_name": "Shot01_Final", "preset_path": "/Game/Render/FinalPreset.FinalPreset",
+    },
+    "movie_render_settings_set": {
+        "job_id": "MoviePipelineExecutorJob_0",
+        "settings": [{"class_path": "/Script/MovieRenderPipelineCore.MoviePipelineOutputSetting",
+                      "properties": {"OutputResolution": "(X=1920,Y=1080)", "OutputDirectory": '(Path="D:/Renders/Shot01")'}}],
+    },
     "batch_execute": {
         "operations": [
             {"operation": "asset_compile", "payload": {"asset_path": "/Game/Path/M_Example.M_Example"}},
@@ -23,6 +32,13 @@ OPERATION_EXAMPLES: dict[str, dict[str, Any]] = {
         "payload": {"asset_path": "/Game/Path/M_Example.M_Example"},
     },
     "viewport_capture": {"filename": "before_fix", "dry_run": False},
+    "level_actors_spawn_batch": {"items": [{"class_path": "/Script/Engine.StaticMeshActor", "label": "Prop"}]},
+    "level_actors_transform_set": {"items": [{"actor_path": "/Game/Map.Map:PersistentLevel.Prop", "location": {"x": 50, "y": 0, "z": 10}}]},
+    "level_actors_properties_set": {"items": [{"actor_path": "/Game/Map.Map:PersistentLevel.Prop", "properties": {"bHidden": True}}]},
+    "level_snapshot_manifest": {"map_path": "/Game/Maps/City"},
+    "level_snapshot_export": {"map_path": "/Game/Maps/City", "target_dir": "D:/Snapshots/CityReview"},
+    "landscape_height_region_get": {"actor_path": "/Game/Maps/City.City:PersistentLevel.Landscape", "region": {"min_x": 0, "min_y": 0, "max_x": 64, "max_y": 64}},
+    "landscape_height_region_set": {"actor_path": "/Game/Maps/City.City:PersistentLevel.Landscape", "edit_layer": "Sculpt", "region": {"min_x": 8, "min_y": 8, "max_x": 8, "max_y": 8}, "samples": [32772], "dry_run": True},
     "blueprint_components_patch": {
         "asset_path": "/Game/BP/BP_Character.BP_Character",
         "operations": [

@@ -43,7 +43,7 @@ TSharedPtr<FJsonObject> HandleComponentMaterialInstanceParamsSet(const FString& 
         return MakeMaterialInterfaceError(Operation, RequestId, TEXT("invalid_request"), TEXT("params must be an array"));
     }
 
-    bool bDryRun = true;
+    bool bDryRun = false;
     Payload->TryGetBoolField(TEXT("dry_run"), bDryRun);
     bool bCreateDynamic = false;
     Payload->TryGetBoolField(TEXT("create_dynamic"), bCreateDynamic);

@@ -73,7 +73,8 @@ static bool ReadEditorBoolField(const TSharedPtr<FJsonObject>& Payload, const TC
 
 // Saves each dirty /Game/ package directly. FEditorFileUtils::SaveDirtyPackages would open
 // the source-control checkout dialog; that modal has crashed the editor mid shader compile.
-static TArray<TSharedPtr<FJsonValue>> SaveDirtyGamePackages(bool bSaveMaps, bool bSaveContent, bool& bOutAllSucceeded)
+static TArray<TSharedPtr<FJsonValue>> SaveDirtyGamePackages(bool bSaveMaps, bool bSaveContent, bool& bOutAllSucceeded,
+    TArray<TSharedPtr<FJsonValue>>& Saved, TArray<TSharedPtr<FJsonValue>>& SavedMaps)
 {
     TArray<TSharedPtr<FJsonValue>> Failures;
     TArray<UPackage*> Packages;
@@ -103,6 +104,12 @@ static TArray<TSharedPtr<FJsonValue>> SaveDirtyGamePackages(bool bSaveMaps, bool
             Item->SetStringField(TEXT("code"), Code);
             Item->SetStringField(TEXT("message"), Error);
             Failures.Add(MakeShared<FJsonValueObject>(Item));
+            continue;
+        }
+        Saved.Add(MakeShared<FJsonValueString>(Package->GetName()));
+        if (bMap)
+        {
+            SavedMaps.Add(MakeShared<FJsonValueString>(Package->GetName()));
         }
     }
     return Failures;
@@ -115,7 +122,11 @@ TSharedPtr<FJsonObject> HandleEditorSaveAll(const FString& Operation, const FStr
     const TArray<TSharedPtr<FJsonValue>> DirtyBefore = CollectDirtyPackageNames();
     const bool bShouldSaveMaps = bSaveMapPackages && HasDirtyGameMapPackage();
     bool bSaveAttemptSucceeded = true;
-    const TArray<TSharedPtr<FJsonValue>> Failures = DirtyBefore.Num() == 0 ? TArray<TSharedPtr<FJsonValue>>() : SaveDirtyGamePackages(bShouldSaveMaps, bSaveContentPackages, bSaveAttemptSucceeded);
+    TArray<TSharedPtr<FJsonValue>> Saved, SavedMaps, Failures;
+    if (!DirtyBefore.IsEmpty())
+    {
+        Failures = SaveDirtyGamePackages(bShouldSaveMaps, bSaveContentPackages, bSaveAttemptSucceeded, Saved, SavedMaps);
+    }
     const TArray<TSharedPtr<FJsonValue>> DirtyAfter = CollectDirtyPackageNames();
     const bool bPersistentClean = DirtyAfter.Num() == 0;
 
@@ -128,6 +139,8 @@ TSharedPtr<FJsonObject> HandleEditorSaveAll(const FString& Operation, const FStr
     Data->SetNumberField(TEXT("dirty_after_count"), DirtyAfter.Num());
     Data->SetArrayField(TEXT("dirty_before"), DirtyBefore);
     Data->SetArrayField(TEXT("dirty_after"), DirtyAfter);
+    Data->SetArrayField(TEXT("saved_packages"), Saved);
+    Data->SetArrayField(TEXT("saved_maps"), SavedMaps);
     Data->SetArrayField(TEXT("failed"), Failures);
     Data->SetArrayField(TEXT("non_game_dirty_skipped"), CollectNonGameDirtyPackageNames());
 

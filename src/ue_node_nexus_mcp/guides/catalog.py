@@ -18,6 +18,10 @@ _GUIDES_DIR = Path(__file__).parent
 # category -> (title, keywords). Keywords drive query matching; keep them
 # lowercase. The markdown file name is "<category>.md".
 GUIDE_INDEX: dict[str, tuple[str, tuple[str, ...]]] = {
+    "movie_render": (
+        "Movie Render Queue jobs, native settings, local rendering and output receipts",
+        ("mrq", "movie render", "render queue", "cinematic", "exr", "影视", "渲染队列", "出片"),
+    ),
     "mesh_geometry": (
         "Mesh lattice deformation, constrained remeshing and deterministic noise",
         ("mesh", "geometry", "lattice", "remesh", "noise", "terrain", "晶格", "重网格", "噪波", "地形"),
@@ -57,6 +61,10 @@ GUIDE_INDEX: dict[str, tuple[str, tuple[str, ...]]] = {
     "material_authoring": (
         "Materials, instances, node params, lint, compile",
         ("material", "instance", "texture", "lint", "expression", "parameter", "compile", "shader"),
+    ),
+    "hlsl_nodes": (
+        "Compile HLSL functions into editable material node blocks with Nexus semantic readback",
+        ("hlsl", "shader code", "node block", "function compiler", "HLSL转节点", "节点块", "代码转材质"),
     ),
     "material_parameters": (
         "Material instance parameter values, layers and blend scopes",

@@ -51,8 +51,9 @@ def _run_sync(bridge: BridgeCall, action: str, paths: list[str] | None = None, o
         project_name = stored_project_name(root)
     hinted = project_dir(root, project_name) if project_name else None
     offline = not requires_editor(action, options, hinted)
+    defer_apply = action == "apply" and bool(project_name or stored_project_name(root))
     context = resolve_context(bridge, env=env, cwd=cwd, require_bridge=action == "init",
-                              project_hint=options.get("project"), offline=offline)
+                              project_hint=options.get("project"), offline=offline or defer_apply)
     if action in BACKGROUND_ACTIONS and set(options) & TRANSPORT_KEYS:
         from .background import run
 
@@ -81,7 +82,10 @@ def _run_sync(bridge: BridgeCall, action: str, paths: list[str] | None = None, o
             raise SyncError("workspace_required", "collaboration is enabled; use checkout to create a workspace")
         from ..collaboration.service import run
 
-        result = run(bridge, context, action, paths, options)
+        def connect():
+            return resolve_context(bridge, env=env, cwd=cwd, require_bridge=True, project_hint=context.project_name)
+
+        result = run(bridge, context, action, paths, options, connect=connect if defer_apply else None)
         return dict(context.info(), **result)
     with MirrorLock(context.root):
         return _run_locked(bridge, context, action, paths, options)

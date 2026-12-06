@@ -99,20 +99,27 @@ bool SaveReceipt(const FJson& Receipt, const FString& Phase, FString& Error)
     return bDurable;
 }
 
-FString BoundRepository()
+FString BoundRepository(FString* OutProjectId)
 {
     FJson Binding;
-    return ReadJournal(FPaths::ProjectSavedDir() / TEXT("Nexus/collaboration-binding.json"), Binding) ? Text(Binding, TEXT("repository")) : FString();
+    if (!ReadJournal(FPaths::ProjectSavedDir() / TEXT("Nexus/collaboration-binding.json"), Binding))
+    {
+        return FString();
+    }
+    if (OutProjectId)
+    {
+        *OutProjectId = Text(Binding, TEXT("project_id"));
+    }
+    return Text(Binding, TEXT("repository"));
 }
 
 bool BindRepository(const FString& Repository, const FString& ProjectId, FString& Error)
 {
     FString Normalized = FPaths::ConvertRelativePathToFull(Repository);
     FPaths::NormalizeDirectoryName(Normalized);
-    const FString Existing = BoundRepository();
-    FJson Previous;
-    if (ReadJournal(FPaths::ProjectSavedDir() / TEXT("Nexus/collaboration-binding.json"), Previous)
-        && Text(Previous, TEXT("project_id")) != ProjectId)
+    FString ExistingId;
+    const FString Existing = BoundRepository(&ExistingId);
+    if (!Existing.IsEmpty() && ExistingId != ProjectId)
     {
         Error = TEXT("project_id does not match the existing collaboration binding");
         return false;
@@ -121,6 +128,10 @@ bool BindRepository(const FString& Repository, const FString& ProjectId, FString
     {
         Error = TEXT("editor project is already bound to a different collaboration repository: ") + Existing;
         return false;
+    }
+    if (!Existing.IsEmpty())
+    {
+        return true;
     }
     const FJson Binding = MakeShared<FJsonObject>();
     Binding->SetStringField(TEXT("repository"), Normalized);

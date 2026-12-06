@@ -118,7 +118,7 @@ def test_disabled_feature_group_fails_validation(
 
 def test_batch_size_and_shape_limits(all_features: None, use_bridge: Callable) -> None:
     use_bridge(RecordingBridge())
-    too_many = [{"operation": "asset_get", "payload": {"asset_path": "/Game/A.A"}}] * 21
+    too_many = [{"operation": "asset_get", "payload": {"asset_path": "/Game/A.A"}}] * 101
     result = _batch(too_many)
     assert result["ok"] is False
     assert result["error"]["code"] == "invalid_operation"
@@ -145,3 +145,46 @@ def test_client_side_handlers_run_inside_batches(all_features: None, use_bridge:
     assert result["ok"] is True
     # diagnostics enrichment reads project context on the same path ue_execute uses
     assert [call[0] for call in bridge.calls] == ["diagnostics_get", "project_context_get"]
+
+
+def test_batch_references_resolve_nested_data_and_component_suffix(all_features, use_bridge):
+    actor = "/Game/Map.Map:PersistentLevel.Mesh"
+    bridge = use_bridge(SequencedBridge([
+        dict(ok=True, data=dict(actor_path=actor, created_ids=["mesh"], location=dict(x=10, y=20, z=30))),
+        dict(ok=True, data={}),
+        dict(ok=True, data={}),
+    ]))
+    response = _batch([
+        dict(operation="level_actor_spawn", payload=dict(class_path="/Script/Engine.StaticMeshActor")),
+        dict(operation="component_materials_get", payload=dict(component_path="$steps[0].data.actor_path.StaticMeshComponent0")),
+        dict(operation="level_actor_transform_set", payload=dict(actor_path="$steps[0].data.actor_path", location="${$steps[0].data.location}")),
+    ])
+    assert response["ok"]
+    assert response["data"]["items"][0]["actor_path"] == actor
+    assert response["data"]["items"][0]["created_ids"] == ["mesh"]
+    assert bridge.calls[1][1] == dict(component_path=actor + ".StaticMeshComponent0")
+    assert bridge.calls[2][1] == dict(actor_path=actor, location=dict(x=10, y=20, z=30))
+
+
+def test_batch_rejects_forward_reference_before_first_call(all_features, use_bridge):
+    bridge = use_bridge(RecordingBridge())
+    result = _batch([
+        dict(operation="level_current_get"),
+        dict(operation="level_actor_get", payload=dict(actor_path="$steps[1].data.actor_path")),
+    ])
+    assert result["error"]["details"]["errors"][0]["code"] == "invalid_batch_ref"
+    assert not bridge.calls
+
+
+def test_batch_unresolved_reference_reports_step_and_stops(all_features, use_bridge):
+    bridge = use_bridge(RecordingBridge(dict(ok=True, data={})))
+    result = _batch([
+        dict(operation="level_current_get"),
+        dict(operation="level_actor_get", payload=dict(actor_path="$steps[0].data.actor_path")),
+        dict(operation="level_current_get"),
+    ], continue_on_error=True)
+    assert result["error"] == dict(
+        code="batch_ref_unresolved", message="referenced field is missing",
+        details=dict(index=1, step=0, reference="$steps[0].data.actor_path"),
+    )
+    assert len(bridge.calls) == 1

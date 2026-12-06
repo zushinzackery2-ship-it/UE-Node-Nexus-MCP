@@ -5,6 +5,13 @@ from .values import unquote, quote
 from .scalar import normalize
 
 
+def graph_input(contract):
+    if contract.get("kind") != "struct":
+        return False
+    path = contract.get("path")
+    return path == "/Script/Engine.ExpressionInput" if path else contract.get("type") in ("ExpressionInput", "FExpressionInput")
+
+
 def nested_value(text, contract):
     result = normalize_reflected(text, contract)
     kind = contract.get("type", "").lower()
@@ -33,8 +40,13 @@ def normalize_reflected(text, contract):
             return normalize(text, contract.get("type", "text"))
         supplied[name.strip()] = value.strip()
     values = dict()
-    for name in fields.keys() | supplied.keys():
+    # FExpressionInput::Connect derives these members from the source output.
+    # A reflected memory default must not become an omitted author assignment.
+    names = supplied.keys() if graph_input(contract) else fields.keys() | supplied.keys()
+    for name in names:
         member = fields.get(name, dict(type="text"))
+        if name not in supplied and graph_input(member):
+            continue
         value = supplied.get(name, member.get("default"))
         # Runtime-only defaults describe memory, not an ImportText assignment.
         # Drop redundant fields from older canonical text as well; an explicit

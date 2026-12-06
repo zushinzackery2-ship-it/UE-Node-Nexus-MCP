@@ -1,7 +1,6 @@
 #include "UeNodeNexusBridgeNamedPipeIo.h"
 
 #include "Dispatch/NexusFrameQueue.h"
-#include "HAL/PlatformProcess.h"
 #include "UeNodeNexusBridgeRequestDispatch.h"
 
 #if PLATFORM_WINDOWS
@@ -128,6 +127,7 @@ bool WriteNamedPipeAll(
 bool DispatchNamedPipeRequest(
     const FString& Body,
     void* PipeHandle,
+    void* StopEventHandle,
     FThreadSafeBool& Stopping,
     FString& OutResponse)
 {
@@ -141,23 +141,36 @@ bool DispatchNamedPipeRequest(
     }
     Peer = NativePeer;
 #endif
+#if PLATFORM_WINDOWS
+    struct FCompletionEvent
+    {
+        HANDLE Handle = CreateEvent(nullptr, true, false, nullptr);
+        ~FCompletionEvent()
+        {
+            if (Handle)
+            {
+                CloseHandle(Handle);
+            }
+        }
+    };
+    const auto Completion = MakeShared<FCompletionEvent, ESPMode::ThreadSafe>();
+    if (!Completion->Handle)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Nexus could not allocate a request completion event"));
+        return false;
+    }
     if (!PrepareBridgeRequest(Body, Request, OutResponse, Peer))
     {
         return true;
     }
-    TFuture<FString> Future = EnqueueBridgeRequest(Request);
-
-    // Stay responsive to ShutdownModule on the game thread instead of waiting
-    // unconditionally for a task that could no longer execute.
-    while (!Stopping)
+    auto Future = EnqueueBridgeRequest(Request, [Completion] { SetEvent(Completion->Handle); });
+    const HANDLE Handles[] = {static_cast<HANDLE>(StopEventHandle), Completion->Handle};
+    if (WaitForMultipleObjects(UE_ARRAY_COUNT(Handles), Handles, false, INFINITE) == WAIT_OBJECT_0 + 1 && !Stopping)
     {
-        if (Future.IsReady())
-        {
-            OutResponse = Future.Get();
-            return true;
-        }
-        FPlatformProcess::Sleep(0.01f);
+        OutResponse = Future.Get();
+        return true;
     }
+#endif
     return false;
 }
 
